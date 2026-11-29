@@ -154,6 +154,7 @@ class ToastController {
     Duration? duration = const Duration(seconds: 3),
     bool dismissible = true,
     bool pauseOnHover = true,
+    double? progress,
   }) => show(
     ToastConfig(
       status: status,
@@ -167,6 +168,7 @@ class ToastController {
       duration: duration,
       dismissible: dismissible,
       pauseOnHover: pauseOnHover,
+      progress: progress,
     ),
   );
 
@@ -180,9 +182,54 @@ class ToastController {
   bool updateToast(Object id, ToastConfig config) {
     final index = _stack.indexWhere((toast) => toast.id == id);
     if (index == -1) return false;
+    // Nothing to redraw: skip rebuilding the whole stack.
+    if (_stack[index].config == config) return true;
     _stack[index] = StackedToast(id: id, config: config);
     _entry?.markNeedsBuild();
     return true;
+  }
+
+  /// Shows [loading] while [future] runs, then turns the same toast into
+  /// [success] — or, if it throws, into an error toast titled by [error]
+  /// (default: the error's `toString()`). Returns [future]'s result, and
+  /// rethrows its error after showing it, so callers still see the failure.
+  ///
+  /// The loading toast stays up until the future settles; the result toast
+  /// auto-dismisses after the usual three seconds.
+  Future<T> track<T>(
+    Future<T> future, {
+    required String loading,
+    required String success,
+    String Function(Object error)? error,
+    ToastPosition position = ToastPosition.top,
+    double offset = kToolbarHeight,
+  }) async {
+    final id = show(
+      ToastConfig(
+        status: ToastStatus.info,
+        title: loading,
+        position: position,
+        offset: offset,
+        duration: null,
+      ),
+    );
+    bool result(ToastStatus status, String title) => updateToast(
+      id,
+      ToastConfig(
+        status: status,
+        title: title,
+        position: position,
+        offset: offset,
+      ),
+    );
+    try {
+      final value = await future;
+      result(ToastStatus.success, success);
+      return value;
+    } catch (e) {
+      result(ToastStatus.error, error?.call(e) ?? '$e');
+      rethrow;
+    }
   }
 
   /// Plays the exit animation on the toast [show] returned [id] for, leaving
@@ -280,6 +327,7 @@ abstract final class Toast {
     Duration? duration = const Duration(seconds: 3),
     bool dismissible = true,
     bool pauseOnHover = true,
+    double? progress,
   }) => instance.showToast(
     status: status,
     title: title,
@@ -292,6 +340,25 @@ abstract final class Toast {
     duration: duration,
     dismissible: dismissible,
     pauseOnHover: pauseOnHover,
+    progress: progress,
+  );
+
+  /// Shows a toast for [future] and resolves it in place — see
+  /// [ToastController.track].
+  static Future<T> track<T>(
+    Future<T> future, {
+    required String loading,
+    required String success,
+    String Function(Object error)? error,
+    ToastPosition position = ToastPosition.top,
+    double offset = kToolbarHeight,
+  }) => instance.track(
+    future,
+    loading: loading,
+    success: success,
+    error: error,
+    position: position,
+    offset: offset,
   );
 
   /// Replaces the content of the on-screen toast [id] with [config] in place.

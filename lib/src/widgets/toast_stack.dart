@@ -46,13 +46,17 @@ class ToastStack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // One pass to group by edge, instead of one filter per position.
+    final byPosition = <ToastPosition, List<StackedToast>>{};
+    for (final toast in toasts) {
+      (byPosition[toast.config.position] ??= []).add(toast);
+    }
     return Stack(
       children: [
+        // Always one child per edge, so a card keeps its state when the other
+        // edge gains or loses toasts.
         for (final position in ToastPosition.values)
-          _edge(
-            position,
-            toasts.where((t) => t.config.position == position).toList(),
-          ),
+          _edge(position, byPosition[position] ?? const []),
       ],
     );
   }

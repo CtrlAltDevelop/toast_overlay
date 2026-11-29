@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0
+
+- **`track(future)`.** `ToastController.track` / `Toast.track` shows a
+  `loading` toast that stays up while a future runs, then turns the same toast
+  into `success` — or into an error toast if it throws, rethrowing so callers
+  still see the failure.
+- **`progress` on `show` and `showToast`.** `Toast.show(progress: 0.4)` now
+  works without building a `ToastConfig` by hand.
+- **Fewer rebuilds.** `updateToast` with a config equal to the current one no
+  longer rebuilds the stack, and the stack groups toasts by edge in one pass
+  instead of one filter per position.
+- The README documents the live demo and the AGPL-3.0-only licence the package
+  now carries (previously MIT).
+
 ## 1.3.0
 
 - **Determinate progress.** `ToastConfig.progress` (0 to 1) draws a thin bar

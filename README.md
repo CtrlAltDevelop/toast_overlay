@@ -3,7 +3,10 @@
 [![pub package](https://img.shields.io/pub/v/toast_overlay.svg)](https://pub.dev/packages/toast_overlay)
 [![pub points](https://img.shields.io/pub/points/toast_overlay)](https://pub.dev/packages/toast_overlay/score)
 [![CI](https://github.com/CtrlAltDevelop/toast_overlay/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/toast_overlay/actions/workflows/ci.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/CtrlAltDevelop/toast_overlay/blob/main/LICENSE)
+[![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/CtrlAltDevelop/toast_overlay/blob/main/LICENSE)
+[![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/toast_overlay)](https://github.com/CtrlAltDevelop/toast_overlay/commits)
 [![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdevelop.github.io/toast_overlay/)
 
 An animated, themeable overlay toast for Flutter — with an auto-dismiss
@@ -152,6 +155,23 @@ Toast.init(
 
 Top-anchored and bottom-anchored toasts stack separately, each against its own
 edge, and only the card nearest the edge keeps its `offset`.
+
+## Tracking a future
+
+`track` turns a pending operation into one toast that resolves in place:
+
+```dart
+await Toast.track(
+  api.save(order),
+  loading: 'Saving…',
+  success: 'Saved',
+  error: (e) => 'Could not save: $e',
+);
+```
+
+It stays up while the future runs, becomes a success toast when it completes,
+or an error toast if it throws — and rethrows, so your own error handling still
+runs.
 
 ## Reference ids
 
@@ -342,4 +362,4 @@ for (final entry in Toast.history.entries) {
 
 ## License
 
-MIT
+AGPL-3.0-only

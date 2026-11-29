@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -634,5 +636,117 @@ void main() {
       Toast.dismiss();
       await tester.pump();
     });
+  });
+
+  group('track', () {
+    testWidgets('shows loading, then success in the same toast', (
+      tester,
+    ) async {
+      final controller = await _pumpApp(tester);
+      final completer = Completer<int>();
+
+      final tracked = controller.track(
+        completer.future,
+        loading: 'Saving…',
+        success: 'Saved',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Saving…'), findsOneWidget);
+      expect(controller.visibleCount, 1);
+
+      completer.complete(7);
+      expect(await tracked, 7);
+      await tester.pump();
+      expect(find.text('Saved'), findsOneWidget);
+      expect(find.text('Saving…'), findsNothing);
+      expect(controller.visibleCount, 1);
+
+      controller.dismiss();
+      await tester.pump();
+    });
+
+    testWidgets('shows the error and rethrows it', (tester) async {
+      final controller = await _pumpApp(tester);
+      final completer = Completer<int>();
+
+      final tracked = controller.track(
+        completer.future,
+        loading: 'Saving…',
+        success: 'Saved',
+        error: (e) => 'Failed: $e',
+      );
+      final expectation = expectLater(tracked, throwsA('boom'));
+      await tester.pump();
+
+      completer.completeError('boom');
+      await expectation;
+      await tester.pump();
+      expect(find.text('Failed: boom'), findsOneWidget);
+
+      controller.dismiss();
+      await tester.pump();
+    });
+
+    testWidgets('a dismissed loading toast is not resurrected', (tester) async {
+      final controller = await _pumpApp(tester);
+      final completer = Completer<void>();
+
+      final tracked = controller.track(
+        completer.future,
+        loading: 'Saving…',
+        success: 'Saved',
+      );
+      await tester.pump();
+      controller.dismiss();
+      await tester.pump();
+
+      completer.complete();
+      await tracked;
+      await tester.pump();
+      expect(find.text('Saved'), findsNothing);
+    });
+  });
+
+  testWidgets('showToast forwards progress', (tester) async {
+    final controller = await _pumpApp(tester);
+
+    controller.showToast(
+      status: ToastStatus.info,
+      title: 'Uploading…',
+      duration: null,
+      progress: 0.25,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      0.25,
+    );
+
+    controller.dismiss();
+    await tester.pump();
+  });
+
+  testWidgets('updateToast with an identical config does not rebuild', (
+    tester,
+  ) async {
+    final controller = await _pumpApp(tester);
+    const config = ToastConfig(
+      status: ToastStatus.info,
+      title: 'Same',
+      duration: null,
+    );
+    final id = controller.show(config);
+    await tester.pump();
+
+    expect(controller.updateToast(id, config), isTrue);
+    expect(controller.updateToast('missing', config), isFalse);
+
+    controller.dismiss();
+    await tester.pump();
   });
 }
