@@ -6,6 +6,7 @@ import '../toast_theme.dart';
 import 'toast_close_button.dart';
 import 'toast_content.dart';
 import 'toast_leading_icon.dart';
+import 'toast_time_bar.dart';
 
 /// The animated toast card: the surface, its glow backdrop, the leading icon
 /// and the text content.
@@ -82,6 +83,16 @@ class ToastCard extends StatelessWidget {
               semanticsLabel: strings.closeLabel,
             ),
           ),
+          if (config.showTimeBar && timerAnimation != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: ToastTimeBar(
+                timer: timerAnimation!,
+                color: theme.colorsFor(config.status).foreground,
+              ),
+            ),
           if (config.hasProgress)
             Positioned(
               left: 0,
@@ -106,32 +117,19 @@ class ToastCard extends StatelessWidget {
             child: card,
           );
 
-    return AnimatedBuilder(
-      animation: animation,
-      // The card is passed as `child` so it is built once rather than on every
-      // animation tick.
-      child: theme.maxWidth == double.infinity
+    return config.animation.build(
+      context,
+      animation,
+      config.position,
+      theme.maxWidth == double.infinity
           ? tappable
           : Align(
+              alignment: config.position.alignment,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: theme.maxWidth),
                 child: tappable,
               ),
             ),
-      builder: (context, child) {
-        // Eased separately from the linear `animation` driving the slide and
-        // fade: a little overshoot reads as a toast arriving, not just fading
-        // into place.
-        final value = animation.value;
-        final scale = Curves.easeOutBack.transform(value);
-        return FadeTransition(
-          opacity: animation,
-          child: Transform.translate(
-            offset: Offset(0, (1 - value) * config.position.entranceYOffset),
-            child: Transform.scale(scale: 0.92 + 0.08 * scale, child: child),
-          ),
-        );
-      },
     );
   }
 }

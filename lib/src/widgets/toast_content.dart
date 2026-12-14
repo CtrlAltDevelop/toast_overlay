@@ -51,7 +51,7 @@ class ToastContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                title,
+                config.count > 1 ? '$title  ×${config.count}' : title,
                 style: theme.resolvedTitleStyle(textTheme),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

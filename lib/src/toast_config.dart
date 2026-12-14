@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'toast_action.dart';
+import 'toast_animation.dart';
 import 'toast_enums.dart';
 
 /// An immutable description of one toast.
@@ -19,6 +20,9 @@ class ToastConfig {
     this.dismissible = true,
     this.pauseOnHover = true,
     this.progress,
+    this.showTimeBar = false,
+    this.count = 1,
+    this.animation = ToastAnimation.slideFade,
   }) : assert(
          progress == null || (progress >= 0 && progress <= 1),
          'progress must be between 0 and 1',
@@ -61,6 +65,17 @@ class ToastConfig {
   /// as the real work reports in. Null (the default) draws no bar.
   final double? progress;
 
+  /// Draws a thin bar along the top of the card that drains as the
+  /// auto-dismiss countdown runs out. Needs a [duration]; ignored without one.
+  final bool showTimeBar;
+
+  /// How many identical toasts this card stands for. Set by the controller
+  /// when it groups similar toasts; shown as a `×N` badge when above 1.
+  final int count;
+
+  /// How the card enters and leaves.
+  final ToastAnimation animation;
+
   bool get hasProgress => progress != null;
 
   bool get hasReferenceId => referenceId != null && referenceId!.isNotEmpty;
@@ -84,6 +99,9 @@ class ToastConfig {
     bool? pauseOnHover,
     double? progress,
     bool clearProgress = false,
+    bool? showTimeBar,
+    int? count,
+    ToastAnimation? animation,
   }) => ToastConfig(
     status: status ?? this.status,
     title: title ?? this.title,
@@ -97,6 +115,9 @@ class ToastConfig {
     dismissible: dismissible ?? this.dismissible,
     pauseOnHover: pauseOnHover ?? this.pauseOnHover,
     progress: clearProgress ? null : (progress ?? this.progress),
+    showTimeBar: showTimeBar ?? this.showTimeBar,
+    count: count ?? this.count,
+    animation: animation ?? this.animation,
   );
 
   @override
@@ -113,7 +134,10 @@ class ToastConfig {
       other.duration == duration &&
       other.dismissible == dismissible &&
       other.pauseOnHover == pauseOnHover &&
-      other.progress == progress;
+      other.progress == progress &&
+      other.showTimeBar == showTimeBar &&
+      other.count == count &&
+      other.animation == animation;
 
   @override
   int get hashCode => Object.hash(
@@ -129,6 +153,9 @@ class ToastConfig {
     dismissible,
     pauseOnHover,
     progress,
+    showTimeBar,
+    count,
+    animation,
   );
 
   @override

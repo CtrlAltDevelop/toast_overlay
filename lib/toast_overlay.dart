@@ -14,6 +14,7 @@
 library;
 
 export 'src/toast_action.dart';
+export 'src/toast_animation.dart';
 export 'src/toast_config.dart';
 export 'src/toast_controller.dart';
 export 'src/toast_enums.dart';
@@ -27,4 +28,5 @@ export 'src/widgets/toast_copy_button.dart';
 export 'src/widgets/toast_leading_icon.dart';
 export 'src/widgets/toast_overlay_entry.dart';
 export 'src/widgets/toast_stack.dart';
+export 'src/widgets/toast_time_bar.dart';
 export 'src/widgets/toast_timer_progress.dart';
