@@ -1,11 +1,5 @@
 # Changelog
 
-## 1.6.0
-
-- **Theme presets.** `ToastTheme.preset(ToastThemePreset.material | ios | minimal,
-  brightness)` returns a ready-made light or dark theme; register it as a
-  `ThemeData` extension. `ToastTheme.light`/`dark` are the Material preset.
-
 ## 1.5.0
 
 - **Six anchor points.** `ToastPosition` gains `topLeft`, `topRight`,
@@ -20,6 +14,15 @@
   and `ToastHistoryStore` with `restore()`/`flush()`. `entries` is unchanged.
 - **Performance.** In-place updates rebuild only the affected card, and toast
   slots are pooled.
+- **Multiple actions.** `ToastConfig.actions` shows several action buttons on one
+  toast.
+- **Group dismiss.** Tag toasts with a `group` and dismiss them all at once with
+  `ToastController.dismissGroup` / `Toast.dismissGroup`.
+- **Collapsible stack.** `collapseAfter` collapses toasts beyond the limit into a
+  `+N more` chip; tapping it expands the stack.
+- **Theme presets.** `ToastTheme.preset(ToastThemePreset.material | ios | minimal,
+  brightness)` returns a ready-made light or dark theme; register it as a
+  `ThemeData` extension. `ToastTheme.light`/`dark` are the Material preset.
 
 ## 1.4.1
 
