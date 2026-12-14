@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Theme presets.** `ToastTheme.preset(ToastThemePreset.material | ios | minimal,
+  brightness)` returns a ready-made light or dark theme; register it as a
+  `ThemeData` extension. `ToastTheme.light`/`dark` are the Material preset.
+
 ## 1.5.0
 
 - **Six anchor points.** `ToastPosition` gains `topLeft`, `topRight`,

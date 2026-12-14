@@ -217,6 +217,9 @@ Toast.show(
 
 ## Theming
 
+Ready-made looks: `ToastTheme.preset(ToastThemePreset.ios, Brightness.dark)`
+(also `material`, `minimal`), registered via `ThemeData(extensions: [...])`.
+
 Register a `ToastTheme` extension and the toast follows your light and dark
 themes:
 
