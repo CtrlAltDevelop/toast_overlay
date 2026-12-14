@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0
 
 - **Theme presets.** `ToastTheme.preset(ToastThemePreset.material | ios | minimal,
   brightness)` returns a ready-made light or dark theme; register it as a
