@@ -1,5 +1,7 @@
 # toast_overlay
 
+**[Try the live demo →](https://ctrlaltdevelop.github.io/toast_overlay/)** — the example app, running in your browser.
+
 [![pub package](https://img.shields.io/pub/v/toast_overlay.svg)](https://pub.dev/packages/toast_overlay)
 [![pub points](https://img.shields.io/pub/points/toast_overlay)](https://pub.dev/packages/toast_overlay/score)
 [![CI](https://github.com/CtrlAltDevelop/toast_overlay/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/toast_overlay/actions/workflows/ci.yml)
