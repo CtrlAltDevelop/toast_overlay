@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.5.0
+
+- **Six anchor points.** `ToastPosition` gains `topLeft`, `topRight`,
+  `bottomLeft` and `bottomRight`; `top` and `bottom` remain the centred anchors.
+- **Time bar.** `ToastConfig.showTimeBar` draws a bar that drains with the
+  auto-dismiss countdown.
+- **Grouping.** `groupSimilar` on the controller folds identical toasts into one
+  card with a `×N` count and a restarted countdown (`ToastConfig.count`).
+- **Swappable animations.** `ToastConfig.animation` with `slideFade` (default),
+  `fade`, `scale`, `none`, or a custom `ToastAnimation`.
+- **Persisted, filterable history.** `ToastHistoryRecord`, `ToastHistory.filter`,
+  and `ToastHistoryStore` with `restore()`/`flush()`. `entries` is unchanged.
+- **Performance.** In-place updates rebuild only the affected card, and toast
+  slots are pooled.
+
 ## 1.4.1
 
 - Licensed under BSD-3-Clause. Requires a newer Dart SDK and Flutter; dependencies upgraded. No change to the public API.
