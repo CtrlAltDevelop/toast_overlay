@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
 import 'toast_action.dart';
@@ -14,6 +15,7 @@ class ToastConfig {
     this.subtitle,
     this.referenceId,
     this.action,
+    this.actions = const [],
     this.onTap,
     this.offset = 0,
     this.duration = const Duration(seconds: 3),
@@ -42,6 +44,13 @@ class ToastConfig {
 
   /// An optional button — `Undo`, `Retry` — shown under the text.
   final ToastAction? action;
+
+  /// More buttons, shown after [action] in a wrapping row. Use alone or with
+  /// [action]; `Undo` and `View` side by side, say.
+  final List<ToastAction> actions;
+
+  /// [action] followed by [actions], in the order they are drawn.
+  List<ToastAction> get allActions => [?action, ...actions];
 
   /// Called when the card itself is tapped. The toast is dismissed after.
   final VoidCallback? onTap;
@@ -91,6 +100,7 @@ class ToastConfig {
     String? subtitle,
     String? referenceId,
     ToastAction? action,
+    List<ToastAction>? actions,
     VoidCallback? onTap,
     double? offset,
     Duration? duration,
@@ -109,6 +119,7 @@ class ToastConfig {
     subtitle: subtitle ?? this.subtitle,
     referenceId: referenceId ?? this.referenceId,
     action: action ?? this.action,
+    actions: actions ?? this.actions,
     onTap: onTap ?? this.onTap,
     offset: offset ?? this.offset,
     duration: clearDuration ? null : (duration ?? this.duration),
@@ -129,6 +140,7 @@ class ToastConfig {
       other.subtitle == subtitle &&
       other.referenceId == referenceId &&
       other.action == action &&
+      listEquals(other.actions, actions) &&
       other.onTap == onTap &&
       other.offset == offset &&
       other.duration == duration &&
@@ -147,6 +159,7 @@ class ToastConfig {
     subtitle,
     referenceId,
     action,
+    Object.hashAll(actions),
     onTap,
     offset,
     duration,

@@ -34,7 +34,7 @@ class ToastContent extends StatelessWidget {
     // The reference id sits under the subtitle rather than replacing it, so
     // the user gets both the explanation and something to quote to support.
     final showReference = config.hasReferenceId;
-    final action = config.action;
+    final actions = config.allActions;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -67,9 +67,14 @@ class ToastContent extends StatelessWidget {
           const SizedBox(height: 2),
           ToastReferenceRow(referenceId: config.referenceId!, strings: strings),
         ],
-        if (action != null) ...[
+        if (actions.isNotEmpty) ...[
           const SizedBox(height: 4),
-          ToastActionButton(action: action, onPressed: onActionPressed),
+          Wrap(
+            children: [
+              for (final action in actions)
+                ToastActionButton(action: action, onPressed: onActionPressed),
+            ],
+          ),
         ],
       ],
     );
@@ -146,22 +151,19 @@ class ToastActionButton extends StatelessWidget {
     final theme = ToastTheme.of(context);
     final textTheme = Theme.of(context).textTheme;
 
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: TextButton(
-        onPressed: () {
-          action.onPressed();
-          if (action.dismissOnPressed) onPressed?.call();
-        },
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, 28),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          visualDensity: VisualDensity.compact,
-          foregroundColor: theme.actionColor ?? theme.titleColor,
-        ),
-        child: Text(action.label, style: theme.resolvedActionStyle(textTheme)),
+    return TextButton(
+      onPressed: () {
+        action.onPressed();
+        if (action.dismissOnPressed) onPressed?.call();
+      },
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 28),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        foregroundColor: theme.actionColor ?? theme.titleColor,
       ),
+      child: Text(action.label, style: theme.resolvedActionStyle(textTheme)),
     );
   }
 }
