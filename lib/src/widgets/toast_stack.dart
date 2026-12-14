@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../toast_config.dart';
@@ -9,10 +10,23 @@ import 'toast_overlay_entry.dart';
 /// state while its neighbours come and go.
 @immutable
 class StackedToast {
-  const StackedToast({required this.id, required this.config});
+  const StackedToast({
+    required this.id,
+    required this.config,
+    this.live,
+    this.revision = 0,
+  });
 
   final Object id;
   final ToastConfig config;
+
+  /// When set, the card listens to this and redraws alone when it changes,
+  /// instead of waiting for the whole stack to rebuild.
+  final ValueListenable<ToastConfig>? live;
+
+  /// Bumped to give the card a fresh state, which restarts its entrance and
+  /// countdown — how a grouped repeat gets its timer back.
+  final int revision;
 }
 
 /// Lays several toasts out as a column against the top and bottom edges.
@@ -71,17 +85,24 @@ class ToastStack extends StatelessWidget {
       final toast = toasts[i];
       final isNearestEdge = isTop ? i == 0 : i == toasts.length - 1;
       if (cards.isNotEmpty) cards.add(SizedBox(height: spacing));
+      final dismissRequested = dismissing.contains(toast.id);
+      Widget entry(BuildContext context, ToastConfig config) =>
+          ToastOverlayEntry.stacked(
+            config: isNearestEdge ? config : config.copyWith(offset: 0),
+            strings: strings(context),
+            dismissRequested: dismissRequested,
+            onDismissed: () => onDismissed(toast.id),
+          );
+      final live = toast.live;
       cards.add(
         Builder(
-          key: ValueKey(toast.id),
-          builder: (context) => ToastOverlayEntry.stacked(
-            config: isNearestEdge
-                ? toast.config
-                : toast.config.copyWith(offset: 0),
-            strings: strings(context),
-            dismissRequested: dismissing.contains(toast.id),
-            onDismissed: () => onDismissed(toast.id),
-          ),
+          key: ValueKey((toast.id, toast.revision)),
+          builder: (context) => live == null
+              ? entry(context, toast.config)
+              : ValueListenableBuilder<ToastConfig>(
+                  valueListenable: live,
+                  builder: (context, config, _) => entry(context, config),
+                ),
         ),
       );
     }
