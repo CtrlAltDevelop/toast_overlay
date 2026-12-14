@@ -25,6 +25,7 @@ class ToastConfig {
     this.showTimeBar = false,
     this.count = 1,
     this.animation = ToastAnimation.slideFade,
+    this.group,
   }) : assert(
          progress == null || (progress >= 0 && progress <= 1),
          'progress must be between 0 and 1',
@@ -85,6 +86,10 @@ class ToastConfig {
   /// How the card enters and leaves.
   final ToastAnimation animation;
 
+  /// A label for dismissing related toasts together with
+  /// [ToastController.dismissGroup]. Null for an ungrouped toast.
+  final String? group;
+
   bool get hasProgress => progress != null;
 
   bool get hasReferenceId => referenceId != null && referenceId!.isNotEmpty;
@@ -112,6 +117,7 @@ class ToastConfig {
     bool? showTimeBar,
     int? count,
     ToastAnimation? animation,
+    String? group,
   }) => ToastConfig(
     status: status ?? this.status,
     title: title ?? this.title,
@@ -129,6 +135,7 @@ class ToastConfig {
     showTimeBar: showTimeBar ?? this.showTimeBar,
     count: count ?? this.count,
     animation: animation ?? this.animation,
+    group: group ?? this.group,
   );
 
   @override
@@ -149,7 +156,8 @@ class ToastConfig {
       other.progress == progress &&
       other.showTimeBar == showTimeBar &&
       other.count == count &&
-      other.animation == animation;
+      other.animation == animation &&
+      other.group == group;
 
   @override
   int get hashCode => Object.hash(
@@ -169,6 +177,7 @@ class ToastConfig {
     showTimeBar,
     count,
     animation,
+    group,
   );
 
   @override

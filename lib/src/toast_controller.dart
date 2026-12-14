@@ -236,6 +236,7 @@ class ToastController {
     String? subtitle,
     String? referenceId,
     ToastAction? action,
+    List<ToastAction> actions = const [],
     VoidCallback? onTap,
     ToastPosition position = ToastPosition.top,
     double offset = kToolbarHeight,
@@ -245,6 +246,7 @@ class ToastController {
     double? progress,
     bool showTimeBar = false,
     ToastAnimation animation = ToastAnimation.slideFade,
+    String? group,
   }) => show(
     ToastConfig(
       status: status,
@@ -252,6 +254,7 @@ class ToastController {
       subtitle: subtitle,
       referenceId: referenceId,
       action: action,
+      actions: actions,
       onTap: onTap,
       position: position,
       offset: offset,
@@ -261,6 +264,7 @@ class ToastController {
       progress: progress,
       showTimeBar: showTimeBar,
       animation: animation,
+      group: group,
     ),
   );
 
@@ -354,6 +358,17 @@ class ToastController {
     }
   }
 
+  /// Plays the exit animation on every toast whose [ToastConfig.group] is
+  /// [group], leaving the rest. Returns how many toasts were asked to go.
+  int dismissGroup(String group) {
+    final ids = [
+      for (final toast in _stack)
+        if (toast.config.group == group) toast.id,
+    ];
+    ids.forEach(dismissToast);
+    return ids.length;
+  }
+
   /// Removes every toast on screen immediately, without the exit animation.
   void dismiss() => _remove();
 
@@ -428,6 +443,7 @@ abstract final class Toast {
     String? subtitle,
     String? referenceId,
     ToastAction? action,
+    List<ToastAction> actions = const [],
     VoidCallback? onTap,
     ToastPosition position = ToastPosition.top,
     double offset = kToolbarHeight,
@@ -437,12 +453,14 @@ abstract final class Toast {
     double? progress,
     bool showTimeBar = false,
     ToastAnimation animation = ToastAnimation.slideFade,
+    String? group,
   }) => instance.showToast(
     status: status,
     title: title,
     subtitle: subtitle,
     referenceId: referenceId,
     action: action,
+    actions: actions,
     onTap: onTap,
     position: position,
     offset: offset,
@@ -452,6 +470,7 @@ abstract final class Toast {
     progress: progress,
     showTimeBar: showTimeBar,
     animation: animation,
+    group: group,
   );
 
   /// Shows a toast for [future] and resolves it in place — see
@@ -481,6 +500,9 @@ abstract final class Toast {
 
   /// Plays the exit animation on every toast on screen.
   static void dismissAll() => instance.dismissAll();
+
+  /// See [ToastController.dismissGroup].
+  static int dismissGroup(String group) => instance.dismissGroup(group);
 
   /// Removes every toast on screen immediately, without the exit animation.
   static void dismiss() => instance.dismiss();
