@@ -7,6 +7,7 @@ Future<ToastController> pumpApp(
   WidgetTester tester, {
   int maxStack = 1,
   bool groupSimilar = false,
+  int? collapseAfter,
   ToastHistory? history,
 }) async {
   final navigatorKey = GlobalKey<NavigatorState>();
@@ -20,6 +21,7 @@ Future<ToastController> pumpApp(
     overlayResolver: () => navigatorKey.currentState?.overlay,
     maxStack: maxStack,
     groupSimilar: groupSimilar,
+    collapseAfter: collapseAfter,
     history: history,
   );
 }

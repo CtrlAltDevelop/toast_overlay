@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../toast_config.dart';
 import '../toast_enums.dart';
 import '../toast_strings.dart';
+import '../toast_theme.dart';
 import 'toast_overlay_entry.dart';
 
 /// One toast in a [ToastStack], identified so the column can keep each card's
@@ -41,6 +42,8 @@ class ToastStack extends StatelessWidget {
     required this.onDismissed,
     this.dismissing = const {},
     this.spacing = 8,
+    this.collapseAfter,
+    this.onExpand,
   });
 
   final List<StackedToast> toasts;
@@ -57,6 +60,13 @@ class ToastStack extends StatelessWidget {
 
   /// Gap between two stacked cards.
   final double spacing;
+
+  /// Toasts per edge shown before the rest collapse into a `+N more` chip.
+  /// Null shows them all.
+  final int? collapseAfter;
+
+  /// Called when the `+N more` chip is tapped.
+  final VoidCallback? onExpand;
 
   @override
   Widget build(BuildContext context) {
@@ -75,8 +85,14 @@ class ToastStack extends StatelessWidget {
     );
   }
 
-  Widget _edge(ToastPosition position, List<StackedToast> toasts) {
+  Widget _edge(ToastPosition position, List<StackedToast> all) {
     final isTop = position.isTop;
+    final limit = collapseAfter;
+    final hidden = limit == null || all.length <= limit
+        ? 0
+        : all.length - limit;
+    // Oldest first, so the hidden ones are the oldest.
+    final toasts = hidden == 0 ? all : all.sublist(hidden);
 
     // The card carries the distance from the edge in its own margin, so only
     // the toast nearest the edge keeps its offset; the rest just get [spacing].
@@ -107,6 +123,19 @@ class ToastStack extends StatelessWidget {
       );
     }
 
+    if (hidden > 0) {
+      final chip = Builder(
+        builder: (context) => _MoreChip(
+          label: strings(context).moreLabel(hidden),
+          onTap: onExpand,
+        ),
+      );
+      // Beyond the newest card, away from the edge.
+      isTop
+          ? cards.addAll([SizedBox(height: spacing), chip])
+          : cards.insertAll(0, [chip, SizedBox(height: spacing)]);
+    }
+
     return Positioned(
       top: isTop ? 0 : null,
       bottom: isTop ? null : 0,
@@ -120,6 +149,27 @@ class ToastStack extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: cards),
         ),
       ),
+    );
+  }
+}
+
+/// The `+N more` chip of a collapsed stack.
+class _MoreChip extends StatelessWidget {
+  const _MoreChip({required this.label, this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ToastTheme.of(context);
+    return ActionChip(
+      label: Text(label),
+      onPressed: onTap,
+      backgroundColor: theme.surface,
+      side: BorderSide(color: theme.borderColor),
+      labelStyle: theme.resolvedSubtitleStyle(Theme.of(context).textTheme),
+      visualDensity: VisualDensity.compact,
     );
   }
 }

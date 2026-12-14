@@ -17,6 +17,7 @@ class ToastStrings {
     this.referencePrefix = 'Ref: ',
     this.closeLabel = 'Dismiss notification',
     this.copyReferenceLabel = 'Copy reference id',
+    this.moreToasts = '+{count} more',
   });
 
   /// Titles used when a toast is shown with an empty title.
@@ -33,6 +34,12 @@ class ToastStrings {
 
   /// Accessibility label for the copy-reference button.
   final String copyReferenceLabel;
+
+  /// The chip shown when a collapsed stack hides toasts; `{count}` is replaced
+  /// by how many.
+  final String moreToasts;
+
+  String moreLabel(int count) => moreToasts.replaceAll('{count}', '$count');
 
   /// The fallback title for [status].
   String defaultTitle(ToastStatus status) => switch (status) {

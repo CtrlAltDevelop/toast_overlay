@@ -22,6 +22,7 @@ class ToastController {
     this.maxStack = 1,
     this.stackSpacing = 8,
     this.groupSimilar = false,
+    this.collapseAfter,
     ToastHistory? history,
   }) : assert(maxStack >= 1, 'maxStack must be at least 1'),
        history = history ?? ToastHistory();
@@ -65,6 +66,14 @@ class ToastController {
   /// subtitle, reference id and position) into that card, which shows a `×N`
   /// count and restarts its countdown, instead of stacking a duplicate.
   final bool groupSimilar;
+
+  /// When set, an edge holding more than this many toasts shows only the
+  /// newest ones plus a `+N more` chip; tapping it expands the stack. Hidden
+  /// toasts keep their place but are not drawn, so their countdowns restart
+  /// when they reappear. Null (the default) shows every toast.
+  final int? collapseAfter;
+
+  bool _expanded = false;
 
   /// The most recent toasts, for a debug screen.
   final ToastHistory history;
@@ -165,6 +174,11 @@ class ToastController {
       toasts: List.unmodifiable(_stack),
       dismissing: Set.unmodifiable(_dismissing),
       spacing: stackSpacing,
+      collapseAfter: _expanded ? null : collapseAfter,
+      onExpand: () {
+        _expanded = true;
+        _entry?.markNeedsBuild();
+      },
       strings: (context) => stringsBuilder?.call(context) ?? strings,
       onDismissed: _removeById,
     );
@@ -375,6 +389,7 @@ class ToastController {
   void _remove() {
     _releaseAll();
     _dismissing.clear();
+    _expanded = false;
     _entry?.remove();
     _entry = null;
   }
@@ -411,6 +426,7 @@ abstract final class Toast {
     int maxStack = 1,
     double stackSpacing = 8,
     bool groupSimilar = false,
+    int? collapseAfter,
     ToastHistory? history,
   }) {
     _controller = ToastController(
@@ -421,6 +437,7 @@ abstract final class Toast {
       maxStack: maxStack,
       stackSpacing: stackSpacing,
       groupSimilar: groupSimilar,
+      collapseAfter: collapseAfter,
       history: history,
     );
   }
