@@ -1,5 +1,7 @@
 # toast_overlay
 
+**[Try the live demo →](https://ctrlaltdevelop.github.io/toast_overlay/)** — the example app, running in your browser.
+
 [![pub package](https://img.shields.io/pub/v/toast_overlay.svg)](https://pub.dev/packages/toast_overlay)
 [![pub points](https://img.shields.io/pub/points/toast_overlay)](https://pub.dev/packages/toast_overlay/score)
 [![CI](https://github.com/CtrlAltDevelop/toast_overlay/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/toast_overlay/actions/workflows/ci.yml)
@@ -91,11 +93,13 @@ Toast.show(
 | `referenceId` | null | Shown with a copy button; **disables auto-dismiss** |
 | `action` | null | A `ToastAction` button under the text — `Undo`, `Retry` |
 | `onTap` | null | Called when the card body is tapped; dismisses after |
-| `position` | `top` | `top` or `bottom` |
+| `position` | `top` | One of six anchors: `top`, `bottom`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight` |
 | `offset` | `kToolbarHeight` | Distance from the anchored edge |
 | `duration` | 3s | `null` keeps it up until dismissed |
 | `dismissible` | true | Whether a swipe towards the edge dismisses |
 | `pauseOnHover` | true | Whether a hovering pointer pauses the countdown |
+| `showTimeBar` | false | A thin bar along the top that drains with the countdown |
+| `animation` | `ToastAnimation.slideFade` | `slideFade`, `fade`, `scale`, `none`, or your own subclass |
 
 `Toast.show` returns the toast's id, which `Toast.dismissToast` takes to remove
 that one toast with its exit animation:
@@ -156,6 +160,25 @@ Toast.init(
 Top-anchored and bottom-anchored toasts stack separately, each against its own
 edge, and only the card nearest the edge keeps its `offset`.
 
+### Grouping similar toasts
+
+With `groupSimilar: true`, a toast identical to one on screen (same status,
+title, subtitle, reference id and position) folds into it: the card shows
+`Saved  ×3` and its countdown restarts, instead of stacking duplicates.
+
+```dart
+Toast.init(navigatorKey: navigatorKey, maxStack: 3, groupSimilar: true);
+```
+
+### Animations
+
+Each toast picks how it enters and leaves with `animation:`. Subclass
+`ToastAnimation` and implement `build` for your own.
+
+```dart
+Toast.show(status: ToastStatus.info, title: 'Hi', animation: ToastAnimation.scale);
+```
+
 ## Tracking a future
 
 `track` turns a pending operation into one toast that resolves in place:
@@ -193,6 +216,9 @@ Toast.show(
 ![An error toast with a reference id](screenshots/reference_id.png)
 
 ## Theming
+
+Ready-made looks: `ToastTheme.preset(ToastThemePreset.ios, Brightness.dark)`
+(also `material`, `minimal`), registered via `ThemeData(extensions: [...])`.
 
 Register a `ToastTheme` extension and the toast follows your light and dark
 themes:
@@ -336,6 +362,27 @@ for (final entry in Toast.history.entries) {
   print(entry); // 14:03:21.881 [error] Withdrawal failed — Please contact support.
 }
 ```
+
+Records are structured too, and can be filtered and persisted. Provide a
+`ToastHistoryStore` (a two-method interface over whatever storage you use) and
+call `restore()` at start-up:
+
+```dart
+final history = ToastHistory(capacity: 100, store: MyPrefsStore());
+await history.restore();
+Toast.init(navigatorKey: navigatorKey, history: history);
+
+final failures = history.filter(
+  statuses: {ToastStatus.error},
+  query: 'upload',
+  since: DateTime.now().subtract(const Duration(days: 1)),
+);
+```
+
+## Performance
+
+Updating a toast in place (`updateToast`, `track`, progress) redraws only that
+card, not the whole stack, and the per-toast notifiers are pooled and reused.
 
 ## Accessibility
 

@@ -1,18 +1,33 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../toast_config.dart';
 import '../toast_enums.dart';
 import '../toast_strings.dart';
+import '../toast_theme.dart';
 import 'toast_overlay_entry.dart';
 
 /// One toast in a [ToastStack], identified so the column can keep each card's
 /// state while its neighbours come and go.
 @immutable
 class StackedToast {
-  const StackedToast({required this.id, required this.config});
+  const StackedToast({
+    required this.id,
+    required this.config,
+    this.live,
+    this.revision = 0,
+  });
 
   final Object id;
   final ToastConfig config;
+
+  /// When set, the card listens to this and redraws alone when it changes,
+  /// instead of waiting for the whole stack to rebuild.
+  final ValueListenable<ToastConfig>? live;
+
+  /// Bumped to give the card a fresh state, which restarts its entrance and
+  /// countdown — how a grouped repeat gets its timer back.
+  final int revision;
 }
 
 /// Lays several toasts out as a column against the top and bottom edges.
@@ -27,6 +42,8 @@ class ToastStack extends StatelessWidget {
     required this.onDismissed,
     this.dismissing = const {},
     this.spacing = 8,
+    this.collapseAfter,
+    this.onExpand,
   });
 
   final List<StackedToast> toasts;
@@ -43,6 +60,13 @@ class ToastStack extends StatelessWidget {
 
   /// Gap between two stacked cards.
   final double spacing;
+
+  /// Toasts per edge shown before the rest collapse into a `+N more` chip.
+  /// Null shows them all.
+  final int? collapseAfter;
+
+  /// Called when the `+N more` chip is tapped.
+  final VoidCallback? onExpand;
 
   @override
   Widget build(BuildContext context) {
@@ -61,8 +85,14 @@ class ToastStack extends StatelessWidget {
     );
   }
 
-  Widget _edge(ToastPosition position, List<StackedToast> toasts) {
+  Widget _edge(ToastPosition position, List<StackedToast> all) {
     final isTop = position.isTop;
+    final limit = collapseAfter;
+    final hidden = limit == null || all.length <= limit
+        ? 0
+        : all.length - limit;
+    // Oldest first, so the hidden ones are the oldest.
+    final toasts = hidden == 0 ? all : all.sublist(hidden);
 
     // The card carries the distance from the edge in its own margin, so only
     // the toast nearest the edge keeps its offset; the rest just get [spacing].
@@ -71,19 +101,39 @@ class ToastStack extends StatelessWidget {
       final toast = toasts[i];
       final isNearestEdge = isTop ? i == 0 : i == toasts.length - 1;
       if (cards.isNotEmpty) cards.add(SizedBox(height: spacing));
+      final dismissRequested = dismissing.contains(toast.id);
+      Widget entry(BuildContext context, ToastConfig config) =>
+          ToastOverlayEntry.stacked(
+            config: isNearestEdge ? config : config.copyWith(offset: 0),
+            strings: strings(context),
+            dismissRequested: dismissRequested,
+            onDismissed: () => onDismissed(toast.id),
+          );
+      final live = toast.live;
       cards.add(
         Builder(
-          key: ValueKey(toast.id),
-          builder: (context) => ToastOverlayEntry.stacked(
-            config: isNearestEdge
-                ? toast.config
-                : toast.config.copyWith(offset: 0),
-            strings: strings(context),
-            dismissRequested: dismissing.contains(toast.id),
-            onDismissed: () => onDismissed(toast.id),
-          ),
+          key: ValueKey((toast.id, toast.revision)),
+          builder: (context) => live == null
+              ? entry(context, toast.config)
+              : ValueListenableBuilder<ToastConfig>(
+                  valueListenable: live,
+                  builder: (context, config, _) => entry(context, config),
+                ),
         ),
       );
+    }
+
+    if (hidden > 0) {
+      final chip = Builder(
+        builder: (context) => _MoreChip(
+          label: strings(context).moreLabel(hidden),
+          onTap: onExpand,
+        ),
+      );
+      // Beyond the newest card, away from the edge.
+      isTop
+          ? cards.addAll([SizedBox(height: spacing), chip])
+          : cards.insertAll(0, [chip, SizedBox(height: spacing)]);
     }
 
     return Positioned(
@@ -99,6 +149,27 @@ class ToastStack extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: cards),
         ),
       ),
+    );
+  }
+}
+
+/// The `+N more` chip of a collapsed stack.
+class _MoreChip extends StatelessWidget {
+  const _MoreChip({required this.label, this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ToastTheme.of(context);
+    return ActionChip(
+      label: Text(label),
+      onPressed: onTap,
+      backgroundColor: theme.surface,
+      side: BorderSide(color: theme.borderColor),
+      labelStyle: theme.resolvedSubtitleStyle(Theme.of(context).textTheme),
+      visualDensity: VisualDensity.compact,
     );
   }
 }

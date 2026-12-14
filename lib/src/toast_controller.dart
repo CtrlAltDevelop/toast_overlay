@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart' show kToolbarHeight;
 import 'package:flutter/widgets.dart';
 
 import 'toast_action.dart';
+import 'toast_animation.dart';
 import 'toast_config.dart';
 import 'toast_enums.dart';
 import 'toast_history.dart';
@@ -20,6 +21,8 @@ class ToastController {
     this.logger,
     this.maxStack = 1,
     this.stackSpacing = 8,
+    this.groupSimilar = false,
+    this.collapseAfter,
     ToastHistory? history,
   }) : assert(maxStack >= 1, 'maxStack must be at least 1'),
        history = history ?? ToastHistory();
@@ -59,8 +62,33 @@ class ToastController {
   /// Gap between two stacked cards. Unused when [maxStack] is 1.
   final double stackSpacing;
 
+  /// Folds a toast identical to one already on screen (same status, title,
+  /// subtitle, reference id and position) into that card, which shows a `×N`
+  /// count and restarts its countdown, instead of stacking a duplicate.
+  final bool groupSimilar;
+
+  /// When set, an edge holding more than this many toasts shows only the
+  /// newest ones plus a `+N more` chip; tapping it expands the stack. Hidden
+  /// toasts keep their place but are not drawn, so their countdowns restart
+  /// when they reappear. Null (the default) shows every toast.
+  final int? collapseAfter;
+
+  bool _expanded = false;
+
   /// The most recent toasts, for a debug screen.
   final ToastHistory history;
+
+  /// Retired slots kept for reuse, so a busy app does not allocate a notifier
+  /// per toast.
+  final List<ValueNotifier<ToastConfig>> _slotPool = [];
+  static const int _maxPooledSlots = 8;
+  int _stackBuilds = 0;
+
+  @visibleForTesting
+  int get debugStackBuilds => _stackBuilds;
+
+  @visibleForTesting
+  int get debugPooledSlots => _slotPool.length;
 
   OverlayEntry? _entry;
   final List<StackedToast> _stack = [];
@@ -94,17 +122,34 @@ class ToastController {
         '${ToastHistory.timestamp()} '
         '[${effective.status.shortName}] ${effective.title}'
         '${effective.hasSubtitle ? ' — ${effective.subtitle}' : ''}';
-    history.add(entry);
+    history.addRecord(
+      ToastHistoryRecord(
+        at: DateTime.now(),
+        status: effective.status,
+        title: effective.title,
+        subtitle: effective.subtitle,
+        referenceId: effective.referenceId,
+      ),
+    );
     logger?.call(entry);
 
     final id = _nextId++;
     final overlay = overlayResolver();
     if (overlay == null) return id;
 
-    if (maxStack == 1) _stack.clear();
-    _stack.add(StackedToast(id: id, config: effective));
+    final grouped = groupSimilar ? _group(effective) : null;
+    if (grouped != null) {
+      _entry?.markNeedsBuild();
+      return grouped;
+    }
+
+    if (maxStack == 1) _releaseAll();
+    _stack.add(
+      StackedToast(id: id, config: effective, live: _acquire(effective)),
+    );
     // Oldest first, so anything over the limit falls off the front.
     if (_stack.length > maxStack) {
+      _stack.sublist(0, _stack.length - maxStack).forEach(_release);
       _stack.removeRange(0, _stack.length - maxStack);
     }
     // A toast dropped above never finishes its exit animation, so its id
@@ -123,15 +168,72 @@ class ToastController {
     return id;
   }
 
-  Widget _buildStack(BuildContext context) => ToastStack(
-    toasts: List.unmodifiable(_stack),
-    dismissing: Set.unmodifiable(_dismissing),
-    spacing: stackSpacing,
-    strings: (context) => stringsBuilder?.call(context) ?? strings,
-    onDismissed: _removeById,
-  );
+  Widget _buildStack(BuildContext context) {
+    _stackBuilds++;
+    return ToastStack(
+      toasts: List.unmodifiable(_stack),
+      dismissing: Set.unmodifiable(_dismissing),
+      spacing: stackSpacing,
+      collapseAfter: _expanded ? null : collapseAfter,
+      onExpand: () {
+        _expanded = true;
+        _entry?.markNeedsBuild();
+      },
+      strings: (context) => stringsBuilder?.call(context) ?? strings,
+      onDismissed: _removeById,
+    );
+  }
+
+  /// Folds [config] into a matching on-screen toast, returning its id, or null
+  /// when nothing matches.
+  Object? _group(ToastConfig config) {
+    final index = _stack.indexWhere((t) => _isSimilar(t.config, config));
+    if (index == -1) return null;
+    final old = _stack[index];
+    final merged = config.copyWith(count: old.config.count + 1);
+    _stack[index] = StackedToast(
+      id: old.id,
+      config: merged,
+      live: old.live,
+      revision: old.revision + 1,
+    );
+    _slotOf(old)?.value = merged;
+    _dismissing.remove(old.id);
+    return old.id;
+  }
+
+  static bool _isSimilar(ToastConfig a, ToastConfig b) =>
+      a.status == b.status &&
+      a.title == b.title &&
+      a.subtitle == b.subtitle &&
+      a.referenceId == b.referenceId &&
+      a.position == b.position;
+
+  ValueNotifier<ToastConfig> _acquire(ToastConfig config) {
+    if (_slotPool.isEmpty) return ValueNotifier(config);
+    return _slotPool.removeLast()..value = config;
+  }
+
+  ValueNotifier<ToastConfig>? _slotOf(StackedToast toast) =>
+      toast.live as ValueNotifier<ToastConfig>?;
+
+  void _release(StackedToast toast) {
+    final slot = _slotOf(toast);
+    if (slot == null) return;
+    if (_slotPool.length < _maxPooledSlots) {
+      _slotPool.add(slot);
+    } else {
+      slot.dispose();
+    }
+  }
+
+  void _releaseAll() {
+    _stack.forEach(_release);
+    _stack.clear();
+  }
 
   void _removeById(Object id) {
+    _stack.where((toast) => toast.id == id).forEach(_release);
     _stack.removeWhere((toast) => toast.id == id);
     _dismissing.remove(id);
     if (_stack.isEmpty) {
@@ -148,6 +250,7 @@ class ToastController {
     String? subtitle,
     String? referenceId,
     ToastAction? action,
+    List<ToastAction> actions = const [],
     VoidCallback? onTap,
     ToastPosition position = ToastPosition.top,
     double offset = kToolbarHeight,
@@ -155,6 +258,9 @@ class ToastController {
     bool dismissible = true,
     bool pauseOnHover = true,
     double? progress,
+    bool showTimeBar = false,
+    ToastAnimation animation = ToastAnimation.slideFade,
+    String? group,
   }) => show(
     ToastConfig(
       status: status,
@@ -162,6 +268,7 @@ class ToastController {
       subtitle: subtitle,
       referenceId: referenceId,
       action: action,
+      actions: actions,
       onTap: onTap,
       position: position,
       offset: offset,
@@ -169,6 +276,9 @@ class ToastController {
       dismissible: dismissible,
       pauseOnHover: pauseOnHover,
       progress: progress,
+      showTimeBar: showTimeBar,
+      animation: animation,
+      group: group,
     ),
   );
 
@@ -182,10 +292,23 @@ class ToastController {
   bool updateToast(Object id, ToastConfig config) {
     final index = _stack.indexWhere((toast) => toast.id == id);
     if (index == -1) return false;
+    final old = _stack[index];
     // Nothing to redraw: skip rebuilding the whole stack.
-    if (_stack[index].config == config) return true;
-    _stack[index] = StackedToast(id: id, config: config);
-    _entry?.markNeedsBuild();
+    if (old.config == config) return true;
+    _stack[index] = StackedToast(
+      id: id,
+      config: config,
+      live: old.live,
+      revision: old.revision,
+    );
+    // Only the card changed: let it redraw alone. A move to another anchor
+    // changes the layout, which needs the stack.
+    final slot = _slotOf(old);
+    if (slot != null && old.config.position == config.position) {
+      slot.value = config;
+    } else {
+      _entry?.markNeedsBuild();
+    }
     return true;
   }
 
@@ -249,12 +372,24 @@ class ToastController {
     }
   }
 
+  /// Plays the exit animation on every toast whose [ToastConfig.group] is
+  /// [group], leaving the rest. Returns how many toasts were asked to go.
+  int dismissGroup(String group) {
+    final ids = [
+      for (final toast in _stack)
+        if (toast.config.group == group) toast.id,
+    ];
+    ids.forEach(dismissToast);
+    return ids.length;
+  }
+
   /// Removes every toast on screen immediately, without the exit animation.
   void dismiss() => _remove();
 
   void _remove() {
-    _stack.clear();
+    _releaseAll();
     _dismissing.clear();
+    _expanded = false;
     _entry?.remove();
     _entry = null;
   }
@@ -290,6 +425,8 @@ abstract final class Toast {
     ToastLogger? logger,
     int maxStack = 1,
     double stackSpacing = 8,
+    bool groupSimilar = false,
+    int? collapseAfter,
     ToastHistory? history,
   }) {
     _controller = ToastController(
@@ -299,6 +436,8 @@ abstract final class Toast {
       logger: logger,
       maxStack: maxStack,
       stackSpacing: stackSpacing,
+      groupSimilar: groupSimilar,
+      collapseAfter: collapseAfter,
       history: history,
     );
   }
@@ -321,6 +460,7 @@ abstract final class Toast {
     String? subtitle,
     String? referenceId,
     ToastAction? action,
+    List<ToastAction> actions = const [],
     VoidCallback? onTap,
     ToastPosition position = ToastPosition.top,
     double offset = kToolbarHeight,
@@ -328,12 +468,16 @@ abstract final class Toast {
     bool dismissible = true,
     bool pauseOnHover = true,
     double? progress,
+    bool showTimeBar = false,
+    ToastAnimation animation = ToastAnimation.slideFade,
+    String? group,
   }) => instance.showToast(
     status: status,
     title: title,
     subtitle: subtitle,
     referenceId: referenceId,
     action: action,
+    actions: actions,
     onTap: onTap,
     position: position,
     offset: offset,
@@ -341,6 +485,9 @@ abstract final class Toast {
     dismissible: dismissible,
     pauseOnHover: pauseOnHover,
     progress: progress,
+    showTimeBar: showTimeBar,
+    animation: animation,
+    group: group,
   );
 
   /// Shows a toast for [future] and resolves it in place — see
@@ -370,6 +517,9 @@ abstract final class Toast {
 
   /// Plays the exit animation on every toast on screen.
   static void dismissAll() => instance.dismissAll();
+
+  /// See [ToastController.dismissGroup].
+  static int dismissGroup(String group) => instance.dismissGroup(group);
 
   /// Removes every toast on screen immediately, without the exit animation.
   static void dismiss() => instance.dismiss();

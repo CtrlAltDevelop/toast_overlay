@@ -4,8 +4,7 @@ publish_to: none
 version: 1.0.0
 
 environment:
-  sdk: ^3.14.0
-  flutter: ">=3.50.0"
+  sdk: ^3.14.3
 
 dependencies:
   flutter:
@@ -14,14 +13,13 @@ dependencies:
     path: ../
   # The package itself defaults to Material Icons and has no icon dependency;
   # the example overrides ToastTheme.icons to show Remix Icons instead.
-  remixicon: ">=4.9.3 <5.0.0"
-  material_ui: ">=1.0.0 <2.0.0"
+  remixicon: ^4.9.3
+  material_ui: ^1.13.0
 
 dev_dependencies:
-  flutter_lints: ">=5.0.0 <7.0.0"
+  flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
 
 flutter:
   uses-material-design: true
-

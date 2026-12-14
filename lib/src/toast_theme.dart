@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'toast_enums.dart';
 
+/// The ready-made looks [ToastTheme.preset] knows.
+enum ToastThemePreset { material, ios, minimal }
+
 /// The colours for one [ToastStatus]: the icon tile background and the icon.
 @immutable
 class ToastStatusColors {
@@ -57,6 +60,125 @@ class ToastTheme extends ThemeExtension<ToastTheme> {
     this.icons = const ToastIcons(),
     this.glowBuilder,
   });
+
+  /// A ready-made theme, in the light or dark variant.
+  ///
+  /// ```dart
+  /// ThemeData(extensions: [ToastTheme.preset(ToastThemePreset.ios)])
+  /// ```
+  factory ToastTheme.preset(
+    ToastThemePreset preset, [
+    Brightness brightness = Brightness.light,
+  ]) => switch (preset) {
+    ToastThemePreset.material => brightness == Brightness.dark ? dark : light,
+    ToastThemePreset.ios => _ios(brightness == Brightness.dark),
+    ToastThemePreset.minimal => _minimal(brightness == Brightness.dark),
+  };
+
+  /// The Material preset, light.
+  static const ToastTheme light = ToastTheme(
+    surface: Color(0xFFF7F2FA),
+    borderColor: Color(0xFFCAC4D0),
+    titleColor: Color(0xFF1D1B20),
+    subtitleColor: Color(0xFF49454F),
+    closeIconColor: Color(0xFF49454F),
+    statusColors: {
+      ToastStatus.error: ToastStatusColors(
+        background: Color(0xFFF9DEDC),
+        foreground: Color(0xFFB3261E),
+      ),
+      ToastStatus.success: ToastStatusColors(
+        background: Color(0xFFD6F0DA),
+        foreground: Color(0xFF1B6B2F),
+      ),
+      ToastStatus.info: ToastStatusColors(
+        background: Color(0xFFE8DEF8),
+        foreground: Color(0xFF6750A4),
+      ),
+      ToastStatus.warning: ToastStatusColors(
+        background: Color(0xFFFFE9C2),
+        foreground: Color(0xFF8A5100),
+      ),
+    },
+    shadows: [
+      BoxShadow(color: Color(0x1A000000), blurRadius: 16, offset: Offset(0, 4)),
+    ],
+  );
+
+  /// The Material preset, dark.
+  static const ToastTheme dark = ToastTheme(
+    surface: Color(0xFF2B2930),
+    borderColor: Color(0xFF49454F),
+    titleColor: Color(0xFFE6E0E9),
+    subtitleColor: Color(0xFFCAC4D0),
+    closeIconColor: Color(0xFFCAC4D0),
+    statusColors: {
+      ToastStatus.error: ToastStatusColors(
+        background: Color(0xFF8C1D18),
+        foreground: Color(0xFFF2B8B5),
+      ),
+      ToastStatus.success: ToastStatusColors(
+        background: Color(0xFF0F3D1B),
+        foreground: Color(0xFF8FD99B),
+      ),
+      ToastStatus.info: ToastStatusColors(
+        background: Color(0xFF4F378B),
+        foreground: Color(0xFFD0BCFF),
+      ),
+      ToastStatus.warning: ToastStatusColors(
+        background: Color(0xFF5C3A00),
+        foreground: Color(0xFFFFC857),
+      ),
+    },
+    shadows: [
+      BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 4)),
+    ],
+  );
+
+  static ToastTheme _ios(bool isDark) => ToastTheme(
+    surface: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7),
+    borderColor: const Color(0x00000000),
+    titleColor: isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
+    subtitleColor: isDark ? const Color(0xFFAEAEB2) : const Color(0xFF6C6C70),
+    closeIconColor: const Color(0xFF8E8E93),
+    cardRadius: const BorderRadius.all(Radius.circular(16)),
+    iconRadius: const BorderRadius.all(Radius.circular(8)),
+    statusColors: {
+      ToastStatus.error: _tint(const Color(0xFFFF3B30)),
+      ToastStatus.success: _tint(const Color(0xFF34C759)),
+      ToastStatus.info: _tint(const Color(0xFF007AFF)),
+      ToastStatus.warning: _tint(const Color(0xFFFF9500)),
+    },
+    shadows: const [
+      BoxShadow(color: Color(0x26000000), blurRadius: 24, offset: Offset(0, 8)),
+    ],
+  );
+
+  static ToastTheme _minimal(bool isDark) {
+    final ink = isDark ? const Color(0xFFF5F5F5) : const Color(0xFF111111);
+    return ToastTheme(
+      surface: isDark ? const Color(0xFF111111) : const Color(0xFFFFFFFF),
+      borderColor: isDark ? const Color(0xFF3A3A3A) : const Color(0xFFD4D4D4),
+      titleColor: ink,
+      subtitleColor: isDark ? const Color(0xFFA3A3A3) : const Color(0xFF666666),
+      closeIconColor: const Color(0xFF8A8A8A),
+      cardRadius: const BorderRadius.all(Radius.circular(4)),
+      iconRadius: const BorderRadius.all(Radius.circular(2)),
+      statusColors: {
+        for (final status in ToastStatus.values)
+          status: ToastStatusColors(
+            background: const Color(0x00000000),
+            foreground: ink,
+          ),
+      },
+    );
+  }
+
+  /// A soft tile of [colour] behind a solid glyph of it.
+  static ToastStatusColors _tint(Color colour) => ToastStatusColors(
+    background: colour.withValues(alpha: 0.16),
+    foreground: colour,
+  );
 
   /// The toast card background.
   final Color surface;

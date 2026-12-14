@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.5.0
+
+- **Six anchor points.** `ToastPosition` gains `topLeft`, `topRight`,
+  `bottomLeft` and `bottomRight`; `top` and `bottom` remain the centred anchors.
+- **Time bar.** `ToastConfig.showTimeBar` draws a bar that drains with the
+  auto-dismiss countdown.
+- **Grouping.** `groupSimilar` on the controller folds identical toasts into one
+  card with a `×N` count and a restarted countdown (`ToastConfig.count`).
+- **Swappable animations.** `ToastConfig.animation` with `slideFade` (default),
+  `fade`, `scale`, `none`, or a custom `ToastAnimation`.
+- **Persisted, filterable history.** `ToastHistoryRecord`, `ToastHistory.filter`,
+  and `ToastHistoryStore` with `restore()`/`flush()`. `entries` is unchanged.
+- **Performance.** In-place updates rebuild only the affected card, and toast
+  slots are pooled.
+- **Multiple actions.** `ToastConfig.actions` shows several action buttons on one
+  toast.
+- **Group dismiss.** Tag toasts with a `group` and dismiss them all at once with
+  `ToastController.dismissGroup` / `Toast.dismissGroup`.
+- **Collapsible stack.** `collapseAfter` collapses toasts beyond the limit into a
+  `+N more` chip; tapping it expands the stack.
+- **Theme presets.** `ToastTheme.preset(ToastThemePreset.material | ios | minimal,
+  brightness)` returns a ready-made light or dark theme; register it as a
+  `ThemeData` extension. `ToastTheme.light`/`dark` are the Material preset.
+
 ## 1.4.1
 
 - Licensed under BSD-3-Clause. Requires a newer Dart SDK and Flutter; dependencies upgraded. No change to the public API.

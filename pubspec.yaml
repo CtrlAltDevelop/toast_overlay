@@ -2,8 +2,8 @@ name: toast_overlay
 description: >-
   An animated, themeable overlay toast for Flutter with an auto-dismiss
   countdown ring and an optional copyable support reference id.
-version: 1.4.1
-homepage: https://github.com/CtrlAltDevelop
+version: 1.5.0
+homepage: https://github.com/CtrlAltDevelop/toast_overlay
 repository: https://github.com/CtrlAltDevelop/toast_overlay
 documentation: https://ctrlaltdevelop.github.io/toast_overlay/
 issue_tracker: https://github.com/CtrlAltDevelop/toast_overlay/issues
@@ -15,8 +15,7 @@ topics:
   - overlay
 
 environment:
-  sdk: ^3.14.0
-  flutter: ">=3.50.0"
+  sdk: ^3.12.0
 
 dependencies:
   flutter:
