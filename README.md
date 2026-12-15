@@ -1,6 +1,6 @@
 # toast_overlay
 
-**[Try the live demo →](https://ctrlaltdevelop.github.io/toast_overlay/)** — the example app, running in your browser.
+**[Try the live demo →](https://ctrlaltdev.me/toast_overlay/)** — the example app, running in your browser.
 
 [![pub package](https://img.shields.io/pub/v/toast_overlay.svg)](https://pub.dev/packages/toast_overlay)
 [![pub points](https://img.shields.io/pub/points/toast_overlay)](https://pub.dev/packages/toast_overlay/score)
@@ -9,7 +9,7 @@
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/toast_overlay)](https://github.com/CtrlAltDevelop/toast_overlay/commits)
-[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdevelop.github.io/toast_overlay/)
+[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdev.me/toast_overlay/)
 
 An animated, themeable overlay toast for Flutter — with an auto-dismiss
 countdown ring, and an optional support **reference id** the user can copy.
