@@ -14,7 +14,7 @@ dependencies:
   # The package itself defaults to Material Icons and has no icon dependency;
   # the example overrides ToastTheme.icons to show Remix Icons instead.
   remixicon: ^4.9.3
-  material_ui: ^1.13.0
+  material_ui: ^1.14.0
 
 dev_dependencies:
   flutter_lints: ^6.0.0
