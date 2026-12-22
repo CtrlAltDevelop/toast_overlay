@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.6.0
+
+- **Dismiss reasons.** `onDismissed` reports a `ToastDismissReason`.
+- **Sideways swipe** (`swipeHorizontally`) and a **center anchor**
+  (`ToastPosition.center`). The new enum value means an exhaustive `switch`
+  over `ToastPosition` needs a new case.
+- **Custom content.** `leading` and `contentBuilder`.
+- **Countdown pauses.** `pauseWhenBackgrounded` and `pauseOnLongPress`.
+- **Haptics and keyboard.** Per-status `haptics` and `dismissOnEscape`.
+- **Controller defaults** with `ToastDefaults`. `showToast` and `track`
+  parameters are now nullable so that an omitted one takes the default;
+  subclasses overriding them must update their signatures.
+- **Fixed:** the `track` result toast now auto-dismisses; `updateToast` now
+  applies a changed `duration`, and a reference id it adds stops the countdown.
+- **Fixed:** toasts appear again after the host `Overlay` is recreated.
+- **Fixed:** a toast shown while history is restoring no longer overwrites the
+  stored history.
+- **Fixed:** updated content is announced to screen readers.
+- **Performance.** The countdown repaints only its ring and time bar, dragging
+  no longer rebuilds the card, and a burst of toasts saves history once.
+
 ## 1.5.0
 
 - **Six anchor points.** `ToastPosition` gains `topLeft`, `topRight`,

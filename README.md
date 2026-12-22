@@ -98,7 +98,7 @@ Toast.show(
 | `referenceId` | null | Shown with a copy button; **disables auto-dismiss** |
 | `action` | null | A `ToastAction` button under the text — `Undo`, `Retry` |
 | `onTap` | null | Called when the card body is tapped; dismisses after |
-| `position` | `top` | One of six anchors: `top`, `bottom`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight` |
+| `position` | `top` | `top`, `bottom`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight` or `center` |
 | `offset` | `kToolbarHeight` | Distance from the anchored edge |
 | `duration` | 3s | `null` keeps it up until dismissed |
 | `dismissible` | true | Whether a swipe towards the edge dismisses |
@@ -117,6 +117,33 @@ Toast.dismissToast(id);
 
 `Toast.dismissAll()` animates every toast out; `Toast.dismiss()` cuts them
 immediately, without the exit animation.
+
+## More options
+
+```dart
+Toast.init(
+  navigatorKey: navigatorKey,
+  // Used by show and track for anything a call leaves out.
+  defaults: const ToastDefaults(position: ToastPosition.bottom),
+  haptics: const {ToastStatus.error: ToastHaptic.heavy}, // per status
+  dismissOnEscape: true, // Escape dismisses the newest toast
+);
+
+Toast.show(
+  status: ToastStatus.info,
+  title: 'New message',
+  position: ToastPosition.center, // middle of the screen; offset is ignored
+  onDismissed: (reason) => log(reason.name), // ToastDismissReason
+  swipeHorizontally: true, // corners swipe to their side, others either way
+  leading: const CircleAvatar(), // replaces the status icon
+  contentBuilder: (context) => const MyContent(), // replaces text and actions
+  pauseWhenBackgrounded: true, // hold the countdown while the app is hidden
+  pauseOnLongPress: true, // hold the countdown while long-pressed
+);
+```
+
+`title` is still announced and recorded in history when `contentBuilder` is
+used.
 
 ## Actions and taps
 
