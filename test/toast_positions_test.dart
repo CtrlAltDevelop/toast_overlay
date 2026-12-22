@@ -4,14 +4,18 @@ import 'package:toast_overlay/toast_overlay.dart';
 import 'support/pump_app.dart';
 
 void main() {
-  test('there are six anchor points and top/bottom stay the centres', () {
-    expect(ToastPosition.values, hasLength(6));
-    expect(ToastPosition.topCenter, ToastPosition.top);
-    expect(ToastPosition.bottomCenter, ToastPosition.bottom);
-    expect(ToastPosition.topLeft.isTop, isTrue);
-    expect(ToastPosition.bottomRight.isTop, isFalse);
-    expect(ToastPosition.topLeft.shortName, 'topLeft');
-  });
+  test(
+    'there are six edge anchors plus center, and top/bottom stay the centres',
+    () {
+      expect(ToastPosition.values, hasLength(7));
+      expect(ToastPosition.values.last, ToastPosition.center);
+      expect(ToastPosition.topCenter, ToastPosition.top);
+      expect(ToastPosition.bottomCenter, ToastPosition.bottom);
+      expect(ToastPosition.topLeft.isTop, isTrue);
+      expect(ToastPosition.bottomRight.isTop, isFalse);
+      expect(ToastPosition.topLeft.shortName, 'topLeft');
+    },
+  );
 
   /// Left of the leading icon and right of the close button: the card body.
   Future<(double, double, double)> spanFor(

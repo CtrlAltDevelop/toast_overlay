@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../toast_config.dart';
+import '../toast_enums.dart';
 import '../toast_strings.dart';
 import '../toast_theme.dart';
 import 'toast_close_button.dart';
@@ -18,6 +19,7 @@ class ToastCard extends StatelessWidget {
     required this.animation,
     required this.onDismiss,
     this.onTap,
+    this.onActionDismiss,
     this.timerAnimation,
     this.margin = const EdgeInsets.symmetric(horizontal: 26),
   });
@@ -32,17 +34,21 @@ class ToastCard extends StatelessWidget {
   /// the close and copy buttons react to a tap.
   final VoidCallback? onTap;
 
+  /// Called instead of [onDismiss] when an action button dismisses the toast.
+  final VoidCallback? onActionDismiss;
+
   final EdgeInsets margin;
 
   @override
   Widget build(BuildContext context) {
     final theme = ToastTheme.of(context);
     final isTop = config.position.isTop;
+    final isBottom = !isTop && config.position != ToastPosition.center;
 
     final Widget card = Container(
       margin: margin.copyWith(
         top: isTop ? config.offset : 0,
-        bottom: isTop ? 0 : config.offset,
+        bottom: isBottom ? config.offset : 0,
       ),
       clipBehavior: Clip.antiAlias,
       decoration: ShapeDecoration(
@@ -61,14 +67,16 @@ class ToastCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ToastLeadingIcon(status: config.status),
+                config.leading ?? ToastLeadingIcon(status: config.status),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: ToastContent(
-                    config: config,
-                    strings: strings,
-                    onActionPressed: onDismiss,
-                  ),
+                  child: config.contentBuilder != null
+                      ? Builder(builder: config.contentBuilder!)
+                      : ToastContent(
+                          config: config,
+                          strings: strings,
+                          onActionPressed: onActionDismiss ?? onDismiss,
+                        ),
                 ),
               ],
             ),
@@ -125,6 +133,7 @@ class ToastCard extends StatelessWidget {
           ? tappable
           : Align(
               alignment: config.position.alignment,
+              heightFactor: 1,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: theme.maxWidth),
                 child: tappable,

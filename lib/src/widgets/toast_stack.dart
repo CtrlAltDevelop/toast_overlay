@@ -44,6 +44,7 @@ class ToastStack extends StatelessWidget {
     this.spacing = 8,
     this.collapseAfter,
     this.onExpand,
+    this.onDismissStarted,
   });
 
   final List<StackedToast> toasts;
@@ -57,6 +58,9 @@ class ToastStack extends StatelessWidget {
 
   /// Called with the id of a toast whose exit animation has finished.
   final void Function(Object id) onDismissed;
+
+  /// Called with the id and reason when a toast begins to leave.
+  final void Function(Object id, ToastDismissReason reason)? onDismissStarted;
 
   /// Gap between two stacked cards.
   final double spacing;
@@ -108,6 +112,8 @@ class ToastStack extends StatelessWidget {
             strings: strings(context),
             dismissRequested: dismissRequested,
             onDismissed: () => onDismissed(toast.id),
+            onDismissStarted: (reason) =>
+                onDismissStarted?.call(toast.id, reason),
           );
       final live = toast.live;
       cards.add(
@@ -136,19 +142,24 @@ class ToastStack extends StatelessWidget {
           : cards.insertAll(0, [chip, SizedBox(height: spacing)]);
     }
 
+    final column = Material(
+      color: Colors.transparent,
+      child: SafeArea(
+        top: isTop,
+        bottom: !isTop,
+        child: Column(mainAxisSize: MainAxisSize.min, children: cards),
+      ),
+    );
+    // Center does not hit-test itself, so the app around the card stays usable.
+    if (position == ToastPosition.center) {
+      return Positioned.fill(child: Center(child: column));
+    }
     return Positioned(
       top: isTop ? 0 : null,
       bottom: isTop ? null : 0,
       left: 0,
       right: 0,
-      child: Material(
-        color: Colors.transparent,
-        child: SafeArea(
-          top: isTop,
-          bottom: !isTop,
-          child: Column(mainAxisSize: MainAxisSize.min, children: cards),
-        ),
-      ),
+      child: column,
     );
   }
 }

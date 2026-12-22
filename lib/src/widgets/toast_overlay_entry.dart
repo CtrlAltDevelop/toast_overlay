@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
 import '../toast_config.dart';
 import '../toast_enums.dart';
 import '../toast_strings.dart';
+import '../toast_theme.dart';
 import 'toast_card.dart';
 
 /// Owns the show/dismiss animations, the auto-dismiss timer and the swipe
@@ -17,6 +20,7 @@ class ToastOverlayEntry extends StatefulWidget {
     this.transitionDuration = const Duration(milliseconds: 300),
     this.dismissRequested = false,
     this.anchored = true,
+    this.onDismissStarted,
   });
 
   /// A toast that is laid out by a [ToastStack] instead of anchoring itself to
@@ -28,6 +32,7 @@ class ToastOverlayEntry extends StatefulWidget {
     required this.onDismissed,
     this.transitionDuration = const Duration(milliseconds: 300),
     this.dismissRequested = false,
+    this.onDismissStarted,
   }) : anchored = false;
 
   final ToastConfig config;
@@ -44,6 +49,9 @@ class ToastOverlayEntry extends StatefulWidget {
   /// Called once the exit animation has finished.
   final VoidCallback onDismissed;
 
+  /// Called once, with the reason, when the toast begins to leave.
+  final ValueChanged<ToastDismissReason>? onDismissStarted;
+
   final Duration transitionDuration;
 
   @override
@@ -51,7 +59,7 @@ class ToastOverlayEntry extends StatefulWidget {
 }
 
 class _ToastOverlayEntryState extends State<ToastOverlayEntry>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   /// How far the card has to be dragged, as a fraction of its own height,
   /// before letting go dismisses it.
   static const double _dismissFraction = 0.4;
@@ -59,14 +67,23 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
   /// A flick this fast dismisses regardless of how far it travelled.
   static const double _dismissVelocity = 300;
 
+  static const double _maxDrag = 1000;
+
   late final AnimationController _show;
   AnimationController? _timer;
 
   /// Listened to by the slide and fade alone, so dragging rebuilds no content.
-  final ValueNotifier<double> _drag = ValueNotifier(0);
+  /// `dx` is the sideways drag; `dy` is towards the anchored edge (plain
+  /// downwards for a centre toast, which has none).
+  final ValueNotifier<Offset> _drag = ValueNotifier(Offset.zero);
   double _cardHeight = 0;
   bool _dragging = false;
   bool _hovering = false;
+  bool _held = false;
+  bool _backgrounded = false;
+  bool _leaving = false;
+  double _cardWidth = 0;
+  double _rowWidth = 0;
 
   @override
   void initState() {
@@ -76,9 +93,11 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
       duration: widget.transitionDuration,
     )..forward();
 
+    WidgetsBinding.instance.addObserver(this);
+    _backgrounded = _isBackground(WidgetsBinding.instance.lifecycleState);
     _createTimer();
 
-    if (widget.dismissRequested) _dismiss();
+    if (widget.dismissRequested) _dismiss(ToastDismissReason.programmatic);
 
     // Announced rather than left to the traversal order: the toast is a live
     // region in an overlay, which a screen reader would otherwise reach only
@@ -96,7 +115,9 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
     } else {
       _syncTimer();
     }
-    if (widget.dismissRequested && !oldWidget.dismissRequested) _dismiss();
+    if (widget.dismissRequested && !oldWidget.dismissRequested) {
+      _dismiss(ToastDismissReason.programmatic);
+    }
     if (oldWidget.config.status != widget.config.status ||
         _message(oldWidget) != _message(widget)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
@@ -142,20 +163,39 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
   }
 
   void _onTimerStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) _dismiss();
+    if (status == AnimationStatus.completed) {
+      _dismiss(ToastDismissReason.timeout);
+    }
   }
 
-  void _dismiss() {
+  static bool _isBackground(AppLifecycleState? state) =>
+      state == AppLifecycleState.hidden ||
+      state == AppLifecycleState.paused ||
+      state == AppLifecycleState.detached;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _backgrounded = _isBackground(state);
+    _syncTimer();
+  }
+
+  void _dismiss(ToastDismissReason reason) {
     // The timer can complete after the overlay has already been removed and
     // disposed; touching the controller then throws.
     if (!mounted) return;
-    if (_show.status == AnimationStatus.dismissed) return;
+    if (_leaving || _show.status == AnimationStatus.dismissed) return;
+    _leaving = true;
+    widget.onDismissStarted?.call(reason);
     _show.reverse().then((_) {
       if (mounted) widget.onDismissed();
     });
   }
 
-  bool get _paused => _dragging || (_hovering && widget.config.pauseOnHover);
+  bool get _paused =>
+      _dragging ||
+      (_hovering && widget.config.pauseOnHover) ||
+      (_held && widget.config.pauseOnLongPress) ||
+      (_backgrounded && widget.config.pauseWhenBackgrounded);
 
   /// Stops the countdown while anything holds it, and otherwise resumes it from
   /// where it stopped.
@@ -171,7 +211,7 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
 
   void _onTap() {
     widget.config.onTap?.call();
-    _dismiss();
+    _dismiss(ToastDismissReason.tap);
   }
 
   void _onDragStart(DragStartDetails _) {
@@ -180,29 +220,67 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
+    final delta = details.primaryDelta ?? 0;
+    final position = widget.config.position;
     // Only towards the anchored edge: dragging a top toast downwards, back over
     // the app, would fight the scroll the user probably meant.
-    final delta = details.primaryDelta ?? 0;
-    final towardsEdge = widget.config.position.isTop ? -delta : delta;
-    _drag.value = (_drag.value + towardsEdge).clamp(0.0, 1000.0);
+    final dy = position == ToastPosition.center
+        ? (_drag.value.dy + delta).clamp(-_maxDrag, _maxDrag)
+        : (_drag.value.dy + (position.isTop ? -delta : delta)).clamp(
+            0.0,
+            _maxDrag,
+          );
+    _drag.value = Offset(_drag.value.dx, dy);
+  }
+
+  void _onSideDragUpdate(DragUpdateDetails details) {
+    final side = widget.config.position.alignment.x;
+    final dx = (_drag.value.dx + (details.primaryDelta ?? 0)).clamp(
+      side > 0 ? 0.0 : -_maxDrag,
+      side < 0 ? 0.0 : _maxDrag,
+    );
+    _drag.value = Offset(dx, _drag.value.dy);
   }
 
   void _onDragEnd(DragEndDetails details) {
-    _dragging = false;
     final velocity = details.primaryVelocity ?? 0;
-    final towardsEdge = widget.config.position.isTop ? -velocity : velocity;
-    final travelled = _cardHeight > 0 ? _drag.value / _cardHeight : 0;
+    final position = widget.config.position;
+    final towardsEdge = position == ToastPosition.center
+        ? velocity * _drag.value.dy.sign
+        : (position.isTop ? -velocity : velocity);
+    _finishDrag(towardsEdge, _drag.value.dy.abs(), _cardHeight);
+  }
 
-    if (towardsEdge > _dismissVelocity || travelled > _dismissFraction) {
-      _dismiss();
+  void _onSideDragEnd(DragEndDetails details) {
+    final velocity = (details.primaryVelocity ?? 0) * _drag.value.dx.sign;
+    _finishDrag(velocity, _drag.value.dx.abs(), _cardWidth);
+  }
+
+  void _finishDrag(double velocity, double dragged, double extent) {
+    _dragging = false;
+    final travelled = extent > 0 ? dragged / extent : 0;
+
+    if (velocity > _dismissVelocity || travelled > _dismissFraction) {
+      _dismiss(ToastDismissReason.swipe);
     } else {
-      _drag.value = 0;
-      _syncTimer();
+      _cancelDrag();
     }
+  }
+
+  void _cancelDrag() {
+    _dragging = false;
+    _drag.value = Offset.zero;
+    _syncTimer();
+  }
+
+  void _setHeld(bool held) {
+    _held = held;
+    _syncTimer();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _disposeTimer();
     _show.dispose();
     _drag.dispose();
@@ -213,6 +291,8 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
   Widget build(BuildContext context) {
     final config = widget.config;
     final isTop = config.position.isTop;
+    final isCenter = config.position == ToastPosition.center;
+    final maxWidth = ToastTheme.of(context).maxWidth;
 
     Widget card = RepaintBoundary(
       child: ToastCard(
@@ -220,7 +300,8 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
         strings: widget.strings,
         animation: _show.view,
         timerAnimation: _timer?.view,
-        onDismiss: _dismiss,
+        onDismiss: () => _dismiss(ToastDismissReason.closeButton),
+        onActionDismiss: () => _dismiss(ToastDismissReason.action),
         onTap: config.onTap == null ? null : _onTap,
       ),
     );
@@ -241,7 +322,18 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
       );
     }
 
+    if (config.pauseOnLongPress) {
+      card = GestureDetector(
+        behavior: HitTestBehavior.deferToChild,
+        excludeFromSemantics: true,
+        onLongPressStart: (_) => _setHeld(true),
+        onLongPressEnd: (_) => _setHeld(false),
+        child: card,
+      );
+    }
+
     if (config.dismissible) {
+      final sideways = config.swipeHorizontally;
       card = GestureDetector(
         behavior: HitTestBehavior.deferToChild,
         // The drag would otherwise merge the whole card into one semantics
@@ -251,18 +343,32 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
         onVerticalDragStart: _onDragStart,
         onVerticalDragUpdate: _onDragUpdate,
         onVerticalDragEnd: _onDragEnd,
+        onHorizontalDragStart: sideways ? _onDragStart : null,
+        onHorizontalDragUpdate: sideways ? _onSideDragUpdate : null,
+        onHorizontalDragEnd: sideways ? _onSideDragEnd : null,
         child: _SizeReporter(
-          onSize: (size) => _cardHeight = size.height,
-          child: ValueListenableBuilder<double>(
+          onSize: (size) {
+            _cardHeight = size.height;
+            _rowWidth = size.width;
+            // The reported row spans the screen; the card is capped.
+            _cardWidth = math.min(size.width, maxWidth);
+          },
+          child: ValueListenableBuilder<Offset>(
             valueListenable: _drag,
             child: card,
             builder: (context, drag, child) {
-              final travel = _cardHeight > 0 ? drag / _cardHeight : 0.0;
+              final y = _cardHeight > 0 ? drag.dy / _cardHeight : 0.0;
+              final x = _cardWidth > 0 ? drag.dx / _cardWidth : 0.0;
+              final travel = math.max(x.abs(), y.abs());
               final settle = _dragging
                   ? Duration.zero
                   : widget.transitionDuration;
               return AnimatedSlide(
-                offset: Offset(0, isTop ? -travel : travel),
+                // The slide is relative to the full row, not the capped card.
+                offset: Offset(
+                  _rowWidth > 0 ? drag.dx / _rowWidth : 0,
+                  isTop ? -y : y,
+                ),
                 duration: settle,
                 curve: Curves.easeOut,
                 // Fades out over the same travel that triggers a dismiss, so
@@ -285,15 +391,17 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
     // and lays the cards out in a column.
     if (!widget.anchored) return card;
 
+    final surface = Material(
+      color: Colors.transparent,
+      child: SafeArea(top: isTop, bottom: !isTop, child: card),
+    );
+    if (isCenter) return Positioned.fill(child: Center(child: surface));
     return Positioned(
       top: isTop ? 0 : null,
       bottom: isTop ? null : 0,
       left: 0,
       right: 0,
-      child: Material(
-        color: Colors.transparent,
-        child: SafeArea(top: isTop, bottom: !isTop, child: card),
-      ),
+      child: surface,
     );
   }
 }

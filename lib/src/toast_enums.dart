@@ -1,7 +1,7 @@
 import 'package:flutter/painting.dart' show Alignment;
 
-/// Where a toast enters from and anchors to: one of six points, a vertical
-/// edge crossed with a horizontal alignment.
+/// Where a toast enters from and anchors to: one of six edge points, a
+/// vertical edge crossed with a horizontal alignment, or the [center].
 ///
 /// [top] and [bottom] are the centred anchors and keep their original names;
 /// [topCenter] and [bottomCenter] alias them.
@@ -11,14 +11,17 @@ enum ToastPosition {
   topLeft,
   topRight,
   bottomLeft,
-  bottomRight;
+  bottomRight,
+
+  /// The middle of the screen. [ToastConfig.offset] does not apply.
+  center;
 
   static const ToastPosition topCenter = top;
   static const ToastPosition bottomCenter = bottom;
 
   bool get isTop => switch (this) {
     top || topLeft || topRight => true,
-    bottom || bottomLeft || bottomRight => false,
+    bottom || bottomLeft || bottomRight || center => false,
   };
 
   /// Where the card sits along the horizontal axis.
@@ -29,6 +32,7 @@ enum ToastPosition {
     bottomLeft => Alignment.bottomLeft,
     topRight => Alignment.topRight,
     bottomRight => Alignment.bottomRight,
+    center => Alignment.center,
   };
 
   /// The vertical distance the toast travels while animating in. Negative for
@@ -55,3 +59,33 @@ enum ToastStatus {
     ToastStatus.warning => 'warning',
   };
 }
+
+/// Why a toast left the screen, as passed to [ToastConfig.onDismissed].
+enum ToastDismissReason {
+  /// Its countdown ran out.
+  timeout,
+
+  /// The close button was pressed.
+  closeButton,
+
+  /// It was swiped away.
+  swipe,
+
+  /// Its body was tapped ([ToastConfig.onTap]).
+  tap,
+
+  /// One of its action buttons was pressed.
+  action,
+
+  /// Escape was pressed.
+  escape,
+
+  /// A newer toast took its place or pushed it out of the stack.
+  replaced,
+
+  /// The app dismissed it, or its overlay was torn down.
+  programmatic,
+}
+
+/// The vibration played when a toast appears.
+enum ToastHaptic { light, medium, heavy, selection, vibrate }
