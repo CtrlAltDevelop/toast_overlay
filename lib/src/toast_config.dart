@@ -26,6 +26,12 @@ class ToastConfig {
     this.count = 1,
     this.animation = ToastAnimation.slideFade,
     this.group,
+    this.onDismissed,
+    this.swipeHorizontally = false,
+    this.leading,
+    this.contentBuilder,
+    this.pauseWhenBackgrounded = false,
+    this.pauseOnLongPress = false,
   }) : assert(
          progress == null || (progress >= 0 && progress <= 1),
          'progress must be between 0 and 1',
@@ -90,6 +96,30 @@ class ToastConfig {
   /// [ToastController.dismissGroup]. Null for an ungrouped toast.
   final String? group;
 
+  /// Called once, after the toast has left the screen. Never called for a toast
+  /// that was not shown because no overlay was available. A toast folded into
+  /// another by `groupSimilar` reports through the newest one's callback.
+  final ValueChanged<ToastDismissReason>? onDismissed;
+
+  /// Also lets the toast be swiped sideways: towards its own side for a corner
+  /// anchor, either way for a centred one. Needs [dismissible].
+  final bool swipeHorizontally;
+
+  /// Shown in place of the status icon — an avatar, a spinner.
+  final Widget? leading;
+
+  /// Builds the card's content in place of the title, subtitle, reference id
+  /// and actions, keeping the surface, leading widget and close button. The
+  /// [title] is still what gets announced and recorded in history.
+  final WidgetBuilder? contentBuilder;
+
+  /// Holds the countdown while the app is hidden or paused, so the toast is
+  /// still there on return.
+  final bool pauseWhenBackgrounded;
+
+  /// Holds the countdown for as long as the card is long-pressed.
+  final bool pauseOnLongPress;
+
   bool get hasProgress => progress != null;
 
   bool get hasReferenceId => referenceId != null && referenceId!.isNotEmpty;
@@ -118,6 +148,12 @@ class ToastConfig {
     int? count,
     ToastAnimation? animation,
     String? group,
+    ValueChanged<ToastDismissReason>? onDismissed,
+    bool? swipeHorizontally,
+    Widget? leading,
+    WidgetBuilder? contentBuilder,
+    bool? pauseWhenBackgrounded,
+    bool? pauseOnLongPress,
   }) => ToastConfig(
     status: status ?? this.status,
     title: title ?? this.title,
@@ -136,6 +172,12 @@ class ToastConfig {
     count: count ?? this.count,
     animation: animation ?? this.animation,
     group: group ?? this.group,
+    onDismissed: onDismissed ?? this.onDismissed,
+    swipeHorizontally: swipeHorizontally ?? this.swipeHorizontally,
+    leading: leading ?? this.leading,
+    contentBuilder: contentBuilder ?? this.contentBuilder,
+    pauseWhenBackgrounded: pauseWhenBackgrounded ?? this.pauseWhenBackgrounded,
+    pauseOnLongPress: pauseOnLongPress ?? this.pauseOnLongPress,
   );
 
   @override
@@ -157,7 +199,13 @@ class ToastConfig {
       other.showTimeBar == showTimeBar &&
       other.count == count &&
       other.animation == animation &&
-      other.group == group;
+      other.group == group &&
+      other.onDismissed == onDismissed &&
+      other.swipeHorizontally == swipeHorizontally &&
+      other.leading == leading &&
+      other.contentBuilder == contentBuilder &&
+      other.pauseWhenBackgrounded == pauseWhenBackgrounded &&
+      other.pauseOnLongPress == pauseOnLongPress;
 
   @override
   int get hashCode => Object.hash(
@@ -178,6 +226,14 @@ class ToastConfig {
     count,
     animation,
     group,
+    Object.hash(
+      onDismissed,
+      swipeHorizontally,
+      leading,
+      contentBuilder,
+      pauseWhenBackgrounded,
+      pauseOnLongPress,
+    ),
   );
 
   @override

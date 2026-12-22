@@ -92,6 +92,9 @@ class ToastHistory {
   final List<String> _entries = [];
   final List<ToastHistoryRecord> _records = [];
   Future<void> _pendingWrite = Future.value();
+  Future<void>? _restoring;
+  int _clears = 0;
+  bool _saveQueued = false;
 
   /// Most recent last.
   List<String> get entries => List.unmodifiable(_entries);
@@ -138,16 +141,21 @@ class ToastHistory {
   }
 
   void clear() {
+    _clears++;
     _entries.clear();
     _records.clear();
     _persist();
   }
 
   /// Loads records from [store], placing them before anything added since.
-  /// Missing or corrupt data is ignored.
-  Future<void> restore() async {
+  /// Missing or corrupt data is ignored. Saves made while this runs wait for
+  /// it, so they cannot overwrite what has not been read yet.
+  Future<void> restore() => _restoring = _restore();
+
+  Future<void> _restore() async {
     final source = store;
     if (source == null) return;
+    final clears = _clears;
     final List<ToastHistoryRecord> loaded;
     try {
       final raw = await source.read();
@@ -160,6 +168,7 @@ class ToastHistory {
       debugPrint('[toast] could not restore history: $e');
       return;
     }
+    if (clears != _clears) return;
     _records.insertAll(0, loaded);
     _trim(_records);
     _entries.insertAll(0, loaded.map((r) => r.format()));
@@ -172,12 +181,19 @@ class ToastHistory {
   void _persist() {
     final target = store;
     if (target == null) return;
-    final data = jsonEncode(_records.map((r) => r.toJson()).toList());
-    _pendingWrite = _pendingWrite.then((_) => target.write(data)).catchError((
-      Object e,
-    ) {
-      debugPrint('[toast] could not save history: $e');
-    });
+    // A save that has not started yet will pick this change up too.
+    if (_saveQueued) return;
+    _saveQueued = true;
+    _pendingWrite = _pendingWrite
+        .then((_) async {
+          await _restoring;
+          _saveQueued = false;
+          final data = jsonEncode(_records.map((r) => r.toJson()).toList());
+          await target.write(data);
+        })
+        .catchError((Object e) {
+          debugPrint('[toast] could not save history: $e');
+        });
   }
 
   void _trim(List<Object?> list) {

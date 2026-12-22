@@ -1,13 +1,20 @@
-import 'package:material_ui/material_ui.dart' show kToolbarHeight;
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'toast_action.dart';
 import 'toast_animation.dart';
 import 'toast_config.dart';
+import 'toast_defaults.dart';
 import 'toast_enums.dart';
 import 'toast_history.dart';
 import 'toast_strings.dart';
 import 'widgets/toast_stack.dart';
+
+/// Marks a `duration` argument that was not passed, as null already means
+/// "keep it up".
+const Duration _unset = Duration(microseconds: -1);
 
 /// Shows toasts in an [Overlay].
 ///
@@ -23,6 +30,9 @@ class ToastController {
     this.stackSpacing = 8,
     this.groupSimilar = false,
     this.collapseAfter,
+    this.defaults = const ToastDefaults(),
+    this.haptics = const {},
+    this.dismissOnEscape = false,
     ToastHistory? history,
   }) : assert(maxStack >= 1, 'maxStack must be at least 1'),
        history = history ?? ToastHistory();
@@ -73,7 +83,19 @@ class ToastController {
   /// when they reappear. Null (the default) shows every toast.
   final int? collapseAfter;
 
+  /// What [showToast] and [track] use for arguments left out.
+  final ToastDefaults defaults;
+
+  /// The vibration to play per status when a toast appears, or changes to that
+  /// status. A status left out stays silent.
+  final Map<ToastStatus, ToastHaptic> haptics;
+
+  /// Lets the Escape key dismiss the newest toast. The key still reaches the
+  /// focused widget too.
+  final bool dismissOnEscape;
+
   bool _expanded = false;
+  final Map<Object, ToastDismissReason> _reasons = {};
 
   /// The most recent toasts, for a debug screen.
   final ToastHistory history;
@@ -91,6 +113,7 @@ class ToastController {
   int get debugPooledSlots => _slotPool.length;
 
   OverlayEntry? _entry;
+  OverlayState? _host;
   final List<StackedToast> _stack = [];
   final Set<Object> _dismissing = {};
   int _nextId = 0;
@@ -114,9 +137,7 @@ class ToastController {
   /// toast. The id is still returned when no overlay was available and nothing
   /// was shown; dismissing it is then a no-op.
   Object show(ToastConfig config) {
-    final effective = config.hasReferenceId
-        ? config.copyWith(clearDuration: true)
-        : config;
+    final effective = _normalize(config);
 
     final entry =
         '${ToastHistory.timestamp()} '
@@ -136,6 +157,9 @@ class ToastController {
     final id = _nextId++;
     final overlay = overlayResolver();
     if (overlay == null) return id;
+    // The overlay the stack lives in was torn down, taking the entry with it.
+    if (_entry != null && !(_host?.mounted ?? false)) _remove();
+    _haptic(effective.status);
 
     final grouped = groupSimilar ? _group(effective) : null;
     if (grouped != null) {
@@ -143,13 +167,15 @@ class ToastController {
       return grouped;
     }
 
-    if (maxStack == 1) _releaseAll();
+    final removed = maxStack == 1 ? _releaseAll() : <StackedToast>[];
     _stack.add(
       StackedToast(id: id, config: effective, live: _acquire(effective)),
     );
     // Oldest first, so anything over the limit falls off the front.
     if (_stack.length > maxStack) {
-      _stack.sublist(0, _stack.length - maxStack).forEach(_release);
+      final overflow = _stack.sublist(0, _stack.length - maxStack);
+      overflow.forEach(_release);
+      removed.addAll(overflow);
       _stack.removeRange(0, _stack.length - maxStack);
     }
     // A toast dropped above never finishes its exit animation, so its id
@@ -160,13 +186,23 @@ class ToastController {
     if (overlayEntry == null) {
       final created = OverlayEntry(builder: _buildStack);
       _entry = created;
+      _host = overlay;
       overlay.insert(created);
     } else {
       overlayEntry.markNeedsBuild();
     }
+    if (dismissOnEscape && !_listening) {
+      _listening = true;
+      HardwareKeyboard.instance.addHandler(_onKey);
+    }
+    // Last, so a callback that shows a toast finds the controller consistent.
+    _notify(removed, ToastDismissReason.replaced);
 
     return id;
   }
+
+  static ToastConfig _normalize(ToastConfig config) =>
+      config.hasReferenceId ? config.copyWith(clearDuration: true) : config;
 
   Widget _buildStack(BuildContext context) {
     _stackBuilds++;
@@ -181,6 +217,7 @@ class ToastController {
       },
       strings: (context) => stringsBuilder?.call(context) ?? strings,
       onDismissed: _removeById,
+      onDismissStarted: (id, reason) => _reasons.putIfAbsent(id, () => reason),
     );
   }
 
@@ -199,6 +236,7 @@ class ToastController {
     );
     _slotOf(old)?.value = merged;
     _dismissing.remove(old.id);
+    _reasons.remove(old.id);
     return old.id;
   }
 
@@ -227,13 +265,53 @@ class ToastController {
     }
   }
 
-  void _releaseAll() {
-    _stack.forEach(_release);
+  /// Empties the stack, returning what was on it.
+  List<StackedToast> _releaseAll() {
+    final removed = _stack.toList();
+    removed.forEach(_release);
     _stack.clear();
+    return removed;
+  }
+
+  void _notify(List<StackedToast> removed, ToastDismissReason fallback) {
+    for (final toast in removed) {
+      final reason = _reasons.remove(toast.id) ?? fallback;
+      toast.config.onDismissed?.call(reason);
+    }
+  }
+
+  void _haptic(ToastStatus status) {
+    final haptic = haptics[status];
+    if (haptic == null) return;
+    unawaited(switch (haptic) {
+      ToastHaptic.light => HapticFeedback.lightImpact(),
+      ToastHaptic.medium => HapticFeedback.mediumImpact(),
+      ToastHaptic.heavy => HapticFeedback.heavyImpact(),
+      ToastHaptic.selection => HapticFeedback.selectionClick(),
+      ToastHaptic.vibrate => HapticFeedback.vibrate(),
+    });
+  }
+
+  bool _listening = false;
+
+  bool _onKey(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        !(_host?.mounted ?? false)) {
+      return false;
+    }
+    for (final toast in _stack.reversed) {
+      if (_dismissing.contains(toast.id)) continue;
+      _reasons.putIfAbsent(toast.id, () => ToastDismissReason.escape);
+      dismissToast(toast.id);
+      return true;
+    }
+    return false;
   }
 
   void _removeById(Object id) {
-    _stack.where((toast) => toast.id == id).forEach(_release);
+    final removed = _stack.where((toast) => toast.id == id).toList();
+    removed.forEach(_release);
     _stack.removeWhere((toast) => toast.id == id);
     _dismissing.remove(id);
     if (_stack.isEmpty) {
@@ -241,6 +319,7 @@ class ToastController {
     } else {
       _entry?.markNeedsBuild();
     }
+    _notify(removed, ToastDismissReason.programmatic);
   }
 
   /// Convenience wrapper around [show].
@@ -252,15 +331,21 @@ class ToastController {
     ToastAction? action,
     List<ToastAction> actions = const [],
     VoidCallback? onTap,
-    ToastPosition position = ToastPosition.top,
-    double offset = kToolbarHeight,
-    Duration? duration = const Duration(seconds: 3),
-    bool dismissible = true,
-    bool pauseOnHover = true,
+    ToastPosition? position,
+    double? offset,
+    Duration? duration = _unset,
+    bool? dismissible,
+    bool? pauseOnHover,
     double? progress,
-    bool showTimeBar = false,
-    ToastAnimation animation = ToastAnimation.slideFade,
+    bool? showTimeBar,
+    ToastAnimation? animation,
     String? group,
+    ValueChanged<ToastDismissReason>? onDismissed,
+    bool? swipeHorizontally,
+    Widget? leading,
+    WidgetBuilder? contentBuilder,
+    bool? pauseWhenBackgrounded,
+    bool? pauseOnLongPress,
   }) => show(
     ToastConfig(
       status: status,
@@ -270,20 +355,29 @@ class ToastController {
       action: action,
       actions: actions,
       onTap: onTap,
-      position: position,
-      offset: offset,
-      duration: duration,
-      dismissible: dismissible,
-      pauseOnHover: pauseOnHover,
+      position: position ?? defaults.position,
+      offset: offset ?? defaults.offset,
+      duration: duration == _unset ? defaults.duration : duration,
+      dismissible: dismissible ?? defaults.dismissible,
+      pauseOnHover: pauseOnHover ?? defaults.pauseOnHover,
       progress: progress,
-      showTimeBar: showTimeBar,
-      animation: animation,
+      showTimeBar: showTimeBar ?? defaults.showTimeBar,
+      animation: animation ?? defaults.animation,
       group: group,
+      onDismissed: onDismissed,
+      swipeHorizontally: swipeHorizontally ?? defaults.swipeHorizontally,
+      leading: leading,
+      contentBuilder: contentBuilder,
+      pauseWhenBackgrounded:
+          pauseWhenBackgrounded ?? defaults.pauseWhenBackgrounded,
+      pauseOnLongPress: pauseOnLongPress ?? defaults.pauseOnLongPress,
     ),
   );
 
   /// Replaces the content of the on-screen toast [id] with [config], without
-  /// restarting its entrance animation or auto-dismiss timer.
+  /// restarting its entrance animation or auto-dismiss timer. A different
+  /// [ToastConfig.duration] starts a new countdown (or, when null, stops it),
+  /// and as in [show] a reference id always stops it.
   ///
   /// Useful for a toast that reports progress — `'Uploading…'` becoming
   /// `'Uploaded'` in place rather than stacking a second toast. Returns false
@@ -293,6 +387,7 @@ class ToastController {
     final index = _stack.indexWhere((toast) => toast.id == id);
     if (index == -1) return false;
     final old = _stack[index];
+    config = _normalize(config);
     // Nothing to redraw: skip rebuilding the whole stack.
     if (old.config == config) return true;
     _stack[index] = StackedToast(
@@ -303,6 +398,7 @@ class ToastController {
     );
     // Only the card changed: let it redraw alone. A move to another anchor
     // changes the layout, which needs the stack.
+    if (old.config.status != config.status) _haptic(config.status);
     final slot = _slotOf(old);
     if (slot != null && old.config.position == config.position) {
       slot.value = config;
@@ -324,25 +420,39 @@ class ToastController {
     required String loading,
     required String success,
     String Function(Object error)? error,
-    ToastPosition position = ToastPosition.top,
-    double offset = kToolbarHeight,
+    ToastPosition? position,
+    double? offset,
   }) async {
-    final id = show(
-      ToastConfig(
-        status: ToastStatus.info,
-        title: loading,
-        position: position,
-        offset: offset,
-        duration: null,
-      ),
+    final base = ToastConfig(
+      status: ToastStatus.info,
+      title: loading,
+      position: position ?? defaults.position,
+      offset: offset ?? defaults.offset,
+      duration: null,
+      dismissible: defaults.dismissible,
+      swipeHorizontally: defaults.swipeHorizontally,
+      pauseOnHover: defaults.pauseOnHover,
+      pauseOnLongPress: defaults.pauseOnLongPress,
+      pauseWhenBackgrounded: defaults.pauseWhenBackgrounded,
+      showTimeBar: defaults.showTimeBar,
+      animation: defaults.animation,
     );
+    final id = show(base);
     bool result(ToastStatus status, String title) => updateToast(
       id,
       ToastConfig(
         status: status,
         title: title,
-        position: position,
-        offset: offset,
+        position: base.position,
+        offset: base.offset,
+        duration: defaults.duration,
+        dismissible: base.dismissible,
+        swipeHorizontally: base.swipeHorizontally,
+        pauseOnHover: base.pauseOnHover,
+        pauseOnLongPress: base.pauseOnLongPress,
+        pauseWhenBackgrounded: base.pauseWhenBackgrounded,
+        showTimeBar: base.showTimeBar,
+        animation: base.animation,
       ),
     );
     try {
@@ -387,11 +497,17 @@ class ToastController {
   void dismiss() => _remove();
 
   void _remove() {
-    _releaseAll();
+    final removed = _releaseAll();
     _dismissing.clear();
     _expanded = false;
     _entry?.remove();
     _entry = null;
+    _host = null;
+    if (_listening) {
+      _listening = false;
+      HardwareKeyboard.instance.removeHandler(_onKey);
+    }
+    _notify(removed, ToastDismissReason.programmatic);
   }
 }
 
@@ -427,6 +543,9 @@ abstract final class Toast {
     double stackSpacing = 8,
     bool groupSimilar = false,
     int? collapseAfter,
+    ToastDefaults defaults = const ToastDefaults(),
+    Map<ToastStatus, ToastHaptic> haptics = const {},
+    bool dismissOnEscape = false,
     ToastHistory? history,
   }) {
     _controller = ToastController(
@@ -438,6 +557,9 @@ abstract final class Toast {
       stackSpacing: stackSpacing,
       groupSimilar: groupSimilar,
       collapseAfter: collapseAfter,
+      defaults: defaults,
+      haptics: haptics,
+      dismissOnEscape: dismissOnEscape,
       history: history,
     );
   }
@@ -462,15 +584,21 @@ abstract final class Toast {
     ToastAction? action,
     List<ToastAction> actions = const [],
     VoidCallback? onTap,
-    ToastPosition position = ToastPosition.top,
-    double offset = kToolbarHeight,
-    Duration? duration = const Duration(seconds: 3),
-    bool dismissible = true,
-    bool pauseOnHover = true,
+    ToastPosition? position,
+    double? offset,
+    Duration? duration = _unset,
+    bool? dismissible,
+    bool? pauseOnHover,
     double? progress,
-    bool showTimeBar = false,
-    ToastAnimation animation = ToastAnimation.slideFade,
+    bool? showTimeBar,
+    ToastAnimation? animation,
     String? group,
+    ValueChanged<ToastDismissReason>? onDismissed,
+    bool? swipeHorizontally,
+    Widget? leading,
+    WidgetBuilder? contentBuilder,
+    bool? pauseWhenBackgrounded,
+    bool? pauseOnLongPress,
   }) => instance.showToast(
     status: status,
     title: title,
@@ -488,6 +616,12 @@ abstract final class Toast {
     showTimeBar: showTimeBar,
     animation: animation,
     group: group,
+    onDismissed: onDismissed,
+    swipeHorizontally: swipeHorizontally,
+    leading: leading,
+    contentBuilder: contentBuilder,
+    pauseWhenBackgrounded: pauseWhenBackgrounded,
+    pauseOnLongPress: pauseOnLongPress,
   );
 
   /// Shows a toast for [future] and resolves it in place — see
@@ -497,8 +631,8 @@ abstract final class Toast {
     required String loading,
     required String success,
     String Function(Object error)? error,
-    ToastPosition position = ToastPosition.top,
-    double offset = kToolbarHeight,
+    ToastPosition? position,
+    double? offset,
   }) => instance.track(
     future,
     loading: loading,

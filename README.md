@@ -1,15 +1,20 @@
 # toast_overlay
 
-**[Try the live demo →](https://ctrlaltdevelop.github.io/toast_overlay/)** — the example app, running in your browser.
+<p align="center">
+  <a href="https://ctrlaltdev.me/toast_overlay/">
+    <img src="https://img.shields.io/badge/%E2%96%B6_LIVE_DEMO-Try_it_in_your_browser-0175C2?style=for-the-badge&logo=flutter&logoColor=white&labelColor=0F172A" alt="Live demo: try it in your browser" height="44">
+  </a>
+</p>
 
 [![pub package](https://img.shields.io/pub/v/toast_overlay.svg)](https://pub.dev/packages/toast_overlay)
 [![pub points](https://img.shields.io/pub/points/toast_overlay)](https://pub.dev/packages/toast_overlay/score)
-[![CI](https://github.com/CtrlAltDevelop/toast_overlay/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/toast_overlay/actions/workflows/ci.yml)
+[![pub likes](https://img.shields.io/pub/likes/toast_overlay)](https://pub.dev/packages/toast_overlay/score)
+[![CI](https://github.com/CtrlAltDevelop/toast_overlay/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CtrlAltDevelop/toast_overlay/actions/workflows/ci.yml?query=branch%3Amain)
 [![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/toast_overlay/blob/main/LICENSE)
+[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdev.me/toast_overlay/)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/toast_overlay)](https://github.com/CtrlAltDevelop/toast_overlay/commits)
-[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdevelop.github.io/toast_overlay/)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/toast_overlay/main)](https://github.com/CtrlAltDevelop/toast_overlay/commits/main)
 
 An animated, themeable overlay toast for Flutter — with an auto-dismiss
 countdown ring, and an optional support **reference id** the user can copy.
@@ -93,7 +98,7 @@ Toast.show(
 | `referenceId` | null | Shown with a copy button; **disables auto-dismiss** |
 | `action` | null | A `ToastAction` button under the text — `Undo`, `Retry` |
 | `onTap` | null | Called when the card body is tapped; dismisses after |
-| `position` | `top` | One of six anchors: `top`, `bottom`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight` |
+| `position` | `top` | `top`, `bottom`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight` or `center` |
 | `offset` | `kToolbarHeight` | Distance from the anchored edge |
 | `duration` | 3s | `null` keeps it up until dismissed |
 | `dismissible` | true | Whether a swipe towards the edge dismisses |
@@ -112,6 +117,33 @@ Toast.dismissToast(id);
 
 `Toast.dismissAll()` animates every toast out; `Toast.dismiss()` cuts them
 immediately, without the exit animation.
+
+## More options
+
+```dart
+Toast.init(
+  navigatorKey: navigatorKey,
+  // Used by show and track for anything a call leaves out.
+  defaults: const ToastDefaults(position: ToastPosition.bottom),
+  haptics: const {ToastStatus.error: ToastHaptic.heavy}, // per status
+  dismissOnEscape: true, // Escape dismisses the newest toast
+);
+
+Toast.show(
+  status: ToastStatus.info,
+  title: 'New message',
+  position: ToastPosition.center, // middle of the screen; offset is ignored
+  onDismissed: (reason) => log(reason.name), // ToastDismissReason
+  swipeHorizontally: true, // corners swipe to their side, others either way
+  leading: const CircleAvatar(), // replaces the status icon
+  contentBuilder: (context) => const MyContent(), // replaces text and actions
+  pauseWhenBackgrounded: true, // hold the countdown while the app is hidden
+  pauseOnLongPress: true, // hold the countdown while long-pressed
+);
+```
+
+`title` is still announced and recorded in history when `contentBuilder` is
+used.
 
 ## Actions and taps
 

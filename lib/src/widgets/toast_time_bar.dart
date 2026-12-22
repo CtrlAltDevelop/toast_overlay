@@ -11,17 +11,19 @@ class ToastTimeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox(
-      height: height,
-      child: AnimatedBuilder(
-        animation: timer,
-        builder: (context, _) => Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: FractionallySizedBox(
-            widthFactor: (1 - timer.value).clamp(0.0, 1.0),
-            child: ColoredBox(
-              color: color.withValues(alpha: 0.6),
-              child: const SizedBox.expand(),
+    child: RepaintBoundary(
+      child: SizedBox(
+        height: height,
+        child: AnimatedBuilder(
+          animation: timer,
+          builder: (context, _) => Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FractionallySizedBox(
+              widthFactor: (1 - timer.value).clamp(0.0, 1.0),
+              child: ColoredBox(
+                color: color.withValues(alpha: 0.6),
+                child: const SizedBox.expand(),
+              ),
             ),
           ),
         ),

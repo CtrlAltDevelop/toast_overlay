@@ -62,4 +62,92 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 4));
     expect(c.debugPooledSlots, lessThanOrEqualTo(8));
   });
+
+  testWidgets('the countdown does not repaint the card', (tester) async {
+    var paints = 0;
+    final key = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: key,
+        theme: ThemeData(
+          extensions: [
+            ToastTheme.light.copyWith(
+              glowBuilder: (_, _) =>
+                  CustomPaint(painter: _CountingPainter(() => paints++)),
+            ),
+          ],
+        ),
+        home: const SizedBox(),
+      ),
+    );
+    ToastController(
+      overlayResolver: () => key.currentState?.overlay,
+    ).show(cfg(showTimeBar: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final settled = paints;
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(paints, settled);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('dragging does not rebuild the card', (tester) async {
+    final c = await pumpApp(tester);
+    c.show(cfg(title: 'drag', duration: null));
+    await tester.pumpAndSettle();
+    final before = tester.widget<ToastCard>(find.byType(ToastCard));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('drag')),
+    );
+    await gesture.moveBy(const Offset(0, -20));
+    await gesture.moveBy(const Offset(0, -5));
+    await tester.pump();
+    expect(
+      identical(tester.widget<ToastCard>(find.byType(ToastCard)), before),
+      isTrue,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  test('a burst of toasts is saved once', () async {
+    final store = _CountingStore();
+    final history = ToastHistory(store: store);
+    for (var i = 0; i < 5; i++) {
+      history.addRecord(
+        ToastHistoryRecord(
+          at: DateTime(2026),
+          status: ToastStatus.info,
+          title: '$i',
+        ),
+      );
+    }
+    await history.flush();
+    expect(store.writes, 1);
+    expect(store.data, contains('"4"'));
+  });
+}
+
+class _CountingPainter extends CustomPainter {
+  _CountingPainter(this.onPaint);
+
+  final VoidCallback onPaint;
+
+  @override
+  void paint(Canvas canvas, Size size) => onPaint();
+
+  @override
+  bool shouldRepaint(_CountingPainter oldDelegate) => false;
+}
+
+class _CountingStore extends MemoryToastHistoryStore {
+  int writes = 0;
+
+  @override
+  Future<void> write(String data) {
+    writes++;
+    return super.write(data);
+  }
 }

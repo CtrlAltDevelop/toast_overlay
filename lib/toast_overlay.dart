@@ -17,6 +17,7 @@ export 'src/toast_action.dart';
 export 'src/toast_animation.dart';
 export 'src/toast_config.dart';
 export 'src/toast_controller.dart';
+export 'src/toast_defaults.dart';
 export 'src/toast_enums.dart';
 export 'src/toast_history.dart';
 export 'src/toast_strings.dart';
