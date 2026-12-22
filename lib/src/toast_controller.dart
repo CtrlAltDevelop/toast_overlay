@@ -91,6 +91,7 @@ class ToastController {
   int get debugPooledSlots => _slotPool.length;
 
   OverlayEntry? _entry;
+  OverlayState? _host;
   final List<StackedToast> _stack = [];
   final Set<Object> _dismissing = {};
   int _nextId = 0;
@@ -114,9 +115,7 @@ class ToastController {
   /// toast. The id is still returned when no overlay was available and nothing
   /// was shown; dismissing it is then a no-op.
   Object show(ToastConfig config) {
-    final effective = config.hasReferenceId
-        ? config.copyWith(clearDuration: true)
-        : config;
+    final effective = _normalize(config);
 
     final entry =
         '${ToastHistory.timestamp()} '
@@ -136,6 +135,8 @@ class ToastController {
     final id = _nextId++;
     final overlay = overlayResolver();
     if (overlay == null) return id;
+    // The overlay the stack lives in was torn down, taking the entry with it.
+    if (_entry != null && !(_host?.mounted ?? false)) _remove();
 
     final grouped = groupSimilar ? _group(effective) : null;
     if (grouped != null) {
@@ -160,6 +161,7 @@ class ToastController {
     if (overlayEntry == null) {
       final created = OverlayEntry(builder: _buildStack);
       _entry = created;
+      _host = overlay;
       overlay.insert(created);
     } else {
       overlayEntry.markNeedsBuild();
@@ -167,6 +169,9 @@ class ToastController {
 
     return id;
   }
+
+  static ToastConfig _normalize(ToastConfig config) =>
+      config.hasReferenceId ? config.copyWith(clearDuration: true) : config;
 
   Widget _buildStack(BuildContext context) {
     _stackBuilds++;
@@ -283,7 +288,9 @@ class ToastController {
   );
 
   /// Replaces the content of the on-screen toast [id] with [config], without
-  /// restarting its entrance animation or auto-dismiss timer.
+  /// restarting its entrance animation or auto-dismiss timer. A different
+  /// [ToastConfig.duration] starts a new countdown (or, when null, stops it),
+  /// and as in [show] a reference id always stops it.
   ///
   /// Useful for a toast that reports progress — `'Uploading…'` becoming
   /// `'Uploaded'` in place rather than stacking a second toast. Returns false
@@ -293,6 +300,7 @@ class ToastController {
     final index = _stack.indexWhere((toast) => toast.id == id);
     if (index == -1) return false;
     final old = _stack[index];
+    config = _normalize(config);
     // Nothing to redraw: skip rebuilding the whole stack.
     if (old.config == config) return true;
     _stack[index] = StackedToast(
@@ -392,6 +400,7 @@ class ToastController {
     _expanded = false;
     _entry?.remove();
     _entry = null;
+    _host = null;
   }
 }
 

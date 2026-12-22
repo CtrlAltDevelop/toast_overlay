@@ -65,6 +65,7 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
   double _dragExtent = 0;
   double _cardHeight = 0;
   bool _dragging = false;
+  bool _hovering = false;
 
   @override
   void initState() {
@@ -74,12 +75,7 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
       duration: widget.transitionDuration,
     )..forward();
 
-    final duration = widget.config.duration;
-    if (duration != null) {
-      _timer = AnimationController(vsync: this, duration: duration)
-        ..addStatusListener(_onTimerStatus)
-        ..forward();
-    }
+    _createTimer();
 
     if (widget.dismissRequested) _dismiss();
 
@@ -92,7 +88,40 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
   @override
   void didUpdateWidget(ToastOverlayEntry oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // An in-place update keeps the running countdown unless it changes it.
+    if (oldWidget.config.duration != widget.config.duration) {
+      _disposeTimer();
+      _createTimer();
+    } else {
+      _syncTimer();
+    }
     if (widget.dismissRequested && !oldWidget.dismissRequested) _dismiss();
+    if (oldWidget.config.status != widget.config.status ||
+        _message(oldWidget) != _message(widget)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
+    }
+  }
+
+  void _createTimer() {
+    final duration = widget.config.duration;
+    if (duration == null) return;
+    _timer = AnimationController(vsync: this, duration: duration)
+      ..addStatusListener(_onTimerStatus);
+    _syncTimer();
+  }
+
+  void _disposeTimer() {
+    _timer?.removeStatusListener(_onTimerStatus);
+    _timer?.dispose();
+    _timer = null;
+  }
+
+  static String _message(ToastOverlayEntry entry) {
+    final config = entry.config;
+    final title = config.title.isNotEmpty
+        ? config.title
+        : entry.strings.defaultTitle(config.status);
+    return config.hasSubtitle ? '$title. ${config.subtitle}' : title;
   }
 
   void _announce() {
@@ -101,13 +130,9 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
     // them — so platforms that would rather read the live region are left to.
     if (!MediaQuery.supportsAnnounceOf(context)) return;
     final config = widget.config;
-    final title = config.title.isNotEmpty
-        ? config.title
-        : widget.strings.defaultTitle(config.status);
-    final message = config.hasSubtitle ? '$title. ${config.subtitle}' : title;
     SemanticsService.sendAnnouncement(
       View.of(context),
-      message,
+      _message(widget),
       Directionality.maybeOf(context) ?? TextDirection.ltr,
       assertiveness: config.status == ToastStatus.error
           ? Assertiveness.assertive
@@ -129,15 +154,18 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
     });
   }
 
-  /// Stops the countdown while a pointer is over or on the card, and resumes it
-  /// from where it stopped once the pointer leaves.
-  void _pauseTimer() => _timer?.stop();
+  bool get _paused => _dragging || (_hovering && widget.config.pauseOnHover);
 
-  void _resumeTimer() {
-    if (_dragging) return;
+  /// Stops the countdown while anything holds it, and otherwise resumes it from
+  /// where it stopped.
+  void _syncTimer() {
     final timer = _timer;
-    if (timer == null || timer.isAnimating || timer.value >= 1) return;
-    timer.forward();
+    if (timer == null) return;
+    if (_paused) {
+      timer.stop();
+    } else if (!timer.isAnimating && timer.value < 1) {
+      timer.forward();
+    }
   }
 
   void _onTap() {
@@ -147,7 +175,7 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
 
   void _onDragStart(DragStartDetails _) {
     _dragging = true;
-    _pauseTimer();
+    _syncTimer();
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
@@ -168,14 +196,13 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
       _dismiss();
     } else {
       setState(() => _dragExtent = 0);
-      _resumeTimer();
+      _syncTimer();
     }
   }
 
   @override
   void dispose() {
-    _timer?.removeStatusListener(_onTimerStatus);
-    _timer?.dispose();
+    _disposeTimer();
     _show.dispose();
     super.dispose();
   }
@@ -196,10 +223,18 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
       ),
     );
 
-    if (config.duration != null && config.pauseOnHover) {
+    // Tracked without a duration too: an update may start a countdown under a
+    // pointer that is already resting on the card.
+    if (config.pauseOnHover) {
       card = MouseRegion(
-        onEnter: (_) => _pauseTimer(),
-        onExit: (_) => _resumeTimer(),
+        onEnter: (_) {
+          _hovering = true;
+          _syncTimer();
+        },
+        onExit: (_) {
+          _hovering = false;
+          _syncTimer();
+        },
         child: card,
       );
     }
