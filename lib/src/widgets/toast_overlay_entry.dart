@@ -62,7 +62,8 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
   late final AnimationController _show;
   AnimationController? _timer;
 
-  double _dragExtent = 0;
+  /// Listened to by the slide and fade alone, so dragging rebuilds no content.
+  final ValueNotifier<double> _drag = ValueNotifier(0);
   double _cardHeight = 0;
   bool _dragging = false;
   bool _hovering = false;
@@ -183,19 +184,19 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
     // the app, would fight the scroll the user probably meant.
     final delta = details.primaryDelta ?? 0;
     final towardsEdge = widget.config.position.isTop ? -delta : delta;
-    setState(() => _dragExtent = (_dragExtent + towardsEdge).clamp(0, 1000));
+    _drag.value = (_drag.value + towardsEdge).clamp(0.0, 1000.0);
   }
 
   void _onDragEnd(DragEndDetails details) {
     _dragging = false;
     final velocity = details.primaryVelocity ?? 0;
     final towardsEdge = widget.config.position.isTop ? -velocity : velocity;
-    final travelled = _cardHeight > 0 ? _dragExtent / _cardHeight : 0;
+    final travelled = _cardHeight > 0 ? _drag.value / _cardHeight : 0;
 
     if (towardsEdge > _dismissVelocity || travelled > _dismissFraction) {
       _dismiss();
     } else {
-      setState(() => _dragExtent = 0);
+      _drag.value = 0;
       _syncTimer();
     }
   }
@@ -204,6 +205,7 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
   void dispose() {
     _disposeTimer();
     _show.dispose();
+    _drag.dispose();
     super.dispose();
   }
 
@@ -251,30 +253,29 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
         onVerticalDragEnd: _onDragEnd,
         child: _SizeReporter(
           onSize: (size) => _cardHeight = size.height,
-          child: AnimatedSlide(
-            offset: Offset(
-              0,
-              _cardHeight > 0
-                  ? (isTop ? -_dragExtent : _dragExtent) / _cardHeight
-                  : 0,
-            ),
-            duration: _dragging ? Duration.zero : widget.transitionDuration,
-            curve: Curves.easeOut,
-            // Fades out over the same travel that triggers a dismiss, so
-            // letting go partway through already looks like it is on its way
-            // out rather than snapping away at the threshold.
-            child: AnimatedOpacity(
-              opacity: _cardHeight > 0
-                  ? 1 -
-                        (_dragExtent / _cardHeight / _dismissFraction).clamp(
-                          0.0,
-                          1.0,
-                        )
-                  : 1,
-              duration: _dragging ? Duration.zero : widget.transitionDuration,
-              curve: Curves.easeOut,
-              child: card,
-            ),
+          child: ValueListenableBuilder<double>(
+            valueListenable: _drag,
+            child: card,
+            builder: (context, drag, child) {
+              final travel = _cardHeight > 0 ? drag / _cardHeight : 0.0;
+              final settle = _dragging
+                  ? Duration.zero
+                  : widget.transitionDuration;
+              return AnimatedSlide(
+                offset: Offset(0, isTop ? -travel : travel),
+                duration: settle,
+                curve: Curves.easeOut,
+                // Fades out over the same travel that triggers a dismiss, so
+                // letting go partway through already looks like it is on its
+                // way out rather than snapping away at the threshold.
+                child: AnimatedOpacity(
+                  opacity: 1 - (travel / _dismissFraction).clamp(0.0, 1.0),
+                  duration: settle,
+                  curve: Curves.easeOut,
+                  child: child,
+                ),
+              );
+            },
           ),
         ),
       );

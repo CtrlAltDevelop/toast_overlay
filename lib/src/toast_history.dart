@@ -94,6 +94,7 @@ class ToastHistory {
   Future<void> _pendingWrite = Future.value();
   Future<void>? _restoring;
   int _clears = 0;
+  bool _saveQueued = false;
 
   /// Most recent last.
   List<String> get entries => List.unmodifiable(_entries);
@@ -180,9 +181,13 @@ class ToastHistory {
   void _persist() {
     final target = store;
     if (target == null) return;
+    // A save that has not started yet will pick this change up too.
+    if (_saveQueued) return;
+    _saveQueued = true;
     _pendingWrite = _pendingWrite
         .then((_) async {
           await _restoring;
+          _saveQueued = false;
           final data = jsonEncode(_records.map((r) => r.toJson()).toList());
           await target.write(data);
         })

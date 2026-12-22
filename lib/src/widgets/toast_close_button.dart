@@ -53,16 +53,19 @@ class ToastCloseButton extends StatelessWidget {
               ),
               child: animation == null
                   ? icon
-                  : AnimatedBuilder(
-                      animation: animation,
-                      child: icon,
-                      builder: (context, child) => Padding(
-                        padding: const EdgeInsets.all(2),
-                        child: ToastTimerProgress(
-                          value: animation,
-                          color: theme.closeIconColor,
-                          size: 14,
-                          child: child!,
+                  // Its own layer, so the countdown repaints only the ring.
+                  : RepaintBoundary(
+                      child: AnimatedBuilder(
+                        animation: animation,
+                        child: icon,
+                        builder: (context, child) => Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: ToastTimerProgress(
+                            value: animation,
+                            color: theme.closeIconColor,
+                            size: 14,
+                            child: child!,
+                          ),
                         ),
                       ),
                     ),
