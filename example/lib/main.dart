@@ -25,6 +25,10 @@ class ExampleApp extends StatelessWidget {
     return MaterialApp(
       title: 'toast_overlay example',
       navigatorKey: _navigatorKey,
+      // Toasts tagged 'page' do not follow the user to another screen.
+      navigatorObservers: [
+        ToastNavigatorObserver(where: (toast) => toast.group == 'page'),
+      ],
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3B5BFF)),
         extensions: const [exampleToastTheme],
@@ -75,12 +79,29 @@ class _HomePage extends StatelessWidget {
     );
   }
 
+  /// Press it repeatedly: the `dedupeKey` keeps it to one toast.
+  void _showSync() {
+    Toast.instance.show(
+      const ToastConfig(
+        status: ToastStatus.info,
+        title: 'Syncing',
+        subtitle: 'Tap anywhere else to close.',
+        offset: kToolbarHeight,
+        dedupeKey: 'sync',
+        group: 'page',
+        showCloseButton: false,
+        dismissOnTapOutside: true,
+        showTimeBar: true,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('toast_overlay')),
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -132,6 +153,11 @@ class _HomePage extends StatelessWidget {
               FilledButton(
                 onPressed: _showStack,
                 child: const Text('Three at once, stacked'),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _showSync,
+                child: const Text('Sync, replaces itself'),
               ),
             ],
           ),

@@ -5,6 +5,7 @@ import '../toast_config.dart';
 import '../toast_enums.dart';
 import '../toast_strings.dart';
 import '../toast_theme.dart';
+import 'toast_keyboard_inset.dart';
 import 'toast_overlay_entry.dart';
 
 /// One toast in a [ToastStack], identified so the column can keep each card's
@@ -16,6 +17,7 @@ class StackedToast {
     required this.config,
     this.live,
     this.revision = 0,
+    this.restarts = 0,
   });
 
   final Object id;
@@ -28,6 +30,9 @@ class StackedToast {
   /// Bumped to give the card a fresh state, which restarts its entrance and
   /// countdown — how a grouped repeat gets its timer back.
   final int revision;
+
+  /// Bumped to start the countdown again without replacing the card.
+  final int restarts;
 }
 
 /// Lays several toasts out as a column against the top and bottom edges.
@@ -45,9 +50,13 @@ class ToastStack extends StatelessWidget {
     this.collapseAfter,
     this.onExpand,
     this.onDismissStarted,
+    this.paused = const {},
   });
 
   final List<StackedToast> toasts;
+
+  /// Ids of the toasts whose countdown the app is holding.
+  final Set<Object> paused;
 
   /// Ids of the toasts that have been asked to play their exit animation.
   final Set<Object> dismissing;
@@ -111,6 +120,8 @@ class ToastStack extends StatelessWidget {
             config: isNearestEdge ? config : config.copyWith(offset: 0),
             strings: strings(context),
             dismissRequested: dismissRequested,
+            paused: paused.contains(toast.id),
+            countdownRestarts: toast.restarts,
             onDismissed: () => onDismissed(toast.id),
             onDismissStarted: (reason) =>
                 onDismissStarted?.call(toast.id, reason),
@@ -152,14 +163,19 @@ class ToastStack extends StatelessWidget {
     );
     // Center does not hit-test itself, so the app around the card stays usable.
     if (position == ToastPosition.center) {
-      return Positioned.fill(child: Center(child: column));
+      return Positioned.fill(
+        child: ToastKeyboardInset(
+          position: position,
+          child: Center(child: column),
+        ),
+      );
     }
     return Positioned(
       top: isTop ? 0 : null,
       bottom: isTop ? null : 0,
       left: 0,
       right: 0,
-      child: column,
+      child: ToastKeyboardInset(position: position, child: column),
     );
   }
 }
@@ -174,13 +190,17 @@ class _MoreChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ToastTheme.of(context);
-    return ActionChip(
-      label: Text(label),
-      onPressed: onTap,
-      backgroundColor: theme.surface,
-      side: BorderSide(color: theme.borderColor),
-      labelStyle: theme.resolvedSubtitleStyle(Theme.of(context).textTheme),
-      visualDensity: VisualDensity.compact,
+    // Part of the toasts: tapping it is not a tap outside them.
+    return TapRegion(
+      groupId: ToastOverlayEntry,
+      child: ActionChip(
+        label: Text(label),
+        onPressed: onTap,
+        backgroundColor: theme.surface,
+        side: BorderSide(color: theme.borderColor),
+        labelStyle: theme.resolvedSubtitleStyle(Theme.of(context).textTheme),
+        visualDensity: VisualDensity.compact,
+      ),
     );
   }
 }

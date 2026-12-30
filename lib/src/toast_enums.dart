@@ -89,3 +89,14 @@ enum ToastDismissReason {
 
 /// The vibration played when a toast appears.
 enum ToastHaptic { light, medium, heavy, selection, vibrate }
+
+/// What a controller does with a new toast when `maxStack` are already up.
+enum ToastOverflow {
+  /// The oldest toast leaves to make room. With `maxStack: 1`, each new toast
+  /// replaces the one on screen.
+  dropOldest,
+
+  /// The new toast waits its turn and appears when one leaves. A toast that
+  /// never auto-dismisses holds its place until the user or the app closes it.
+  queue,
+}

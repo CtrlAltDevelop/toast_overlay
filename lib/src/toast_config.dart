@@ -32,7 +32,17 @@ class ToastConfig {
     this.contentBuilder,
     this.pauseWhenBackgrounded = false,
     this.pauseOnLongPress = false,
-  }) : assert(
+    this.dedupeKey,
+    this.showCloseButton = true,
+    this.titleMaxLines = 2,
+    this.subtitleMaxLines = 3,
+    this.horizontalMargin = 26,
+    this.announcement,
+    this.persistForScreenReaders = false,
+    this.dismissOnTapOutside = false,
+  }) : assert(titleMaxLines > 0 && subtitleMaxLines > 0),
+       assert(horizontalMargin >= 0),
+       assert(
          progress == null || (progress >= 0 && progress <= 1),
          'progress must be between 0 and 1',
        );
@@ -120,6 +130,35 @@ class ToastConfig {
   /// Holds the countdown for as long as the card is long-pressed.
   final bool pauseOnLongPress;
 
+  /// Showing a toast whose key matches one on screen (or queued) replaces that
+  /// toast's content in place and restarts its countdown, whatever its text —
+  /// one `'sync'` toast rather than one per attempt. Compared with `==`.
+  final Object? dedupeKey;
+
+  /// Whether the close button, and the countdown ring around it, are drawn.
+  /// Without it a screen reader still gets a dismiss action when [dismissible].
+  final bool showCloseButton;
+
+  /// Lines the title may take before it is cut off.
+  final int titleMaxLines;
+
+  /// Lines the subtitle may take before it is cut off.
+  final int subtitleMaxLines;
+
+  /// Gap between the card and each side of the screen.
+  final double horizontalMargin;
+
+  /// What a screen reader says instead of the title and subtitle, for text
+  /// that reads badly aloud or content drawn by [contentBuilder].
+  final String? announcement;
+
+  /// Keeps the toast up, ignoring [duration], while the platform reports that
+  /// assistive navigation is on.
+  final bool persistForScreenReaders;
+
+  /// Dismisses the toast when a pointer goes down outside every toast.
+  final bool dismissOnTapOutside;
+
   bool get hasProgress => progress != null;
 
   bool get hasReferenceId => referenceId != null && referenceId!.isNotEmpty;
@@ -154,6 +193,14 @@ class ToastConfig {
     WidgetBuilder? contentBuilder,
     bool? pauseWhenBackgrounded,
     bool? pauseOnLongPress,
+    Object? dedupeKey,
+    bool? showCloseButton,
+    int? titleMaxLines,
+    int? subtitleMaxLines,
+    double? horizontalMargin,
+    String? announcement,
+    bool? persistForScreenReaders,
+    bool? dismissOnTapOutside,
   }) => ToastConfig(
     status: status ?? this.status,
     title: title ?? this.title,
@@ -178,6 +225,15 @@ class ToastConfig {
     contentBuilder: contentBuilder ?? this.contentBuilder,
     pauseWhenBackgrounded: pauseWhenBackgrounded ?? this.pauseWhenBackgrounded,
     pauseOnLongPress: pauseOnLongPress ?? this.pauseOnLongPress,
+    dedupeKey: dedupeKey ?? this.dedupeKey,
+    showCloseButton: showCloseButton ?? this.showCloseButton,
+    titleMaxLines: titleMaxLines ?? this.titleMaxLines,
+    subtitleMaxLines: subtitleMaxLines ?? this.subtitleMaxLines,
+    horizontalMargin: horizontalMargin ?? this.horizontalMargin,
+    announcement: announcement ?? this.announcement,
+    persistForScreenReaders:
+        persistForScreenReaders ?? this.persistForScreenReaders,
+    dismissOnTapOutside: dismissOnTapOutside ?? this.dismissOnTapOutside,
   );
 
   @override
@@ -205,7 +261,15 @@ class ToastConfig {
       other.leading == leading &&
       other.contentBuilder == contentBuilder &&
       other.pauseWhenBackgrounded == pauseWhenBackgrounded &&
-      other.pauseOnLongPress == pauseOnLongPress;
+      other.pauseOnLongPress == pauseOnLongPress &&
+      other.dedupeKey == dedupeKey &&
+      other.showCloseButton == showCloseButton &&
+      other.titleMaxLines == titleMaxLines &&
+      other.subtitleMaxLines == subtitleMaxLines &&
+      other.horizontalMargin == horizontalMargin &&
+      other.announcement == announcement &&
+      other.persistForScreenReaders == persistForScreenReaders &&
+      other.dismissOnTapOutside == dismissOnTapOutside;
 
   @override
   int get hashCode => Object.hash(
@@ -233,6 +297,14 @@ class ToastConfig {
       contentBuilder,
       pauseWhenBackgrounded,
       pauseOnLongPress,
+      dedupeKey,
+      showCloseButton,
+      titleMaxLines,
+      subtitleMaxLines,
+      horizontalMargin,
+      announcement,
+      persistForScreenReaders,
+      dismissOnTapOutside,
     ),
   );
 
