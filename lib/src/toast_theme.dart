@@ -400,7 +400,10 @@ class ToastTheme extends ThemeExtension<ToastTheme> {
       actionStyle: TextStyle.lerp(actionStyle, other.actionStyle, t),
       actionColor: Color.lerp(actionColor, other.actionColor, t),
       fontFamily: t < 0.5 ? fontFamily : other.fontFamily,
-      maxWidth: lerpDouble(maxWidth, other.maxWidth, t) ?? maxWidth,
+      // An uncapped width cannot be interpolated, only switched.
+      maxWidth: maxWidth.isFinite && other.maxWidth.isFinite
+          ? lerpDouble(maxWidth, other.maxWidth, t)!
+          : (t < 0.5 ? maxWidth : other.maxWidth),
       shadows: BoxShadow.lerpList(shadows, other.shadows, t) ?? shadows,
       cardRadius:
           BorderRadius.lerp(cardRadius, other.cardRadius, t) ?? cardRadius,
