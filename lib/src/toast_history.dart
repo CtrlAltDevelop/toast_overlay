@@ -169,6 +169,9 @@ class ToastHistory {
       return;
     }
     if (clears != _clears) return;
+    // A second restore reads back what the first one already loaded.
+    final known = _records.toSet();
+    loaded.removeWhere(known.contains);
     _records.insertAll(0, loaded);
     _trim(_records);
     _entries.insertAll(0, loaded.map((r) => r.format()));

@@ -20,6 +20,12 @@ class ToastDefaults {
     this.pauseWhenBackgrounded = false,
     this.showTimeBar = false,
     this.animation = ToastAnimation.slideFade,
+    this.showCloseButton = true,
+    this.titleMaxLines = 2,
+    this.subtitleMaxLines = 3,
+    this.horizontalMargin = 26,
+    this.persistForScreenReaders = false,
+    this.dismissOnTapOutside = false,
   });
 
   final ToastPosition position;
@@ -35,4 +41,22 @@ class ToastDefaults {
   final bool pauseWhenBackgrounded;
   final bool showTimeBar;
   final ToastAnimation animation;
+
+  /// See [ToastConfig.showCloseButton].
+  final bool showCloseButton;
+
+  /// See [ToastConfig.titleMaxLines].
+  final int titleMaxLines;
+
+  /// See [ToastConfig.subtitleMaxLines].
+  final int subtitleMaxLines;
+
+  /// See [ToastConfig.horizontalMargin].
+  final double horizontalMargin;
+
+  /// See [ToastConfig.persistForScreenReaders].
+  final bool persistForScreenReaders;
+
+  /// See [ToastConfig.dismissOnTapOutside].
+  final bool dismissOnTapOutside;
 }

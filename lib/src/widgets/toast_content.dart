@@ -46,6 +46,8 @@ class ToastContent extends StatelessWidget {
         Semantics(
           container: true,
           liveRegion: true,
+          label: config.announcement,
+          excludeSemantics: config.announcement != null,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,12 +55,15 @@ class ToastContent extends StatelessWidget {
               Text(
                 config.count > 1 ? '$title  ×${config.count}' : title,
                 style: theme.resolvedTitleStyle(textTheme),
-                maxLines: 2,
+                maxLines: config.titleMaxLines,
                 overflow: TextOverflow.ellipsis,
               ),
               if (config.hasSubtitle) ...[
                 const SizedBox(height: 2),
-                ToastSubtitleText(subtitle: config.subtitle!),
+                ToastSubtitleText(
+                  subtitle: config.subtitle!,
+                  maxLines: config.subtitleMaxLines,
+                ),
               ],
             ],
           ),
@@ -119,9 +124,16 @@ class ToastReferenceRow extends StatelessWidget {
 
 /// The secondary line under the title.
 class ToastSubtitleText extends StatelessWidget {
-  const ToastSubtitleText({super.key, required this.subtitle});
+  const ToastSubtitleText({
+    super.key,
+    required this.subtitle,
+    this.maxLines = 3,
+  });
 
   final String subtitle;
+
+  /// Lines shown before the text is cut off.
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -131,7 +143,7 @@ class ToastSubtitleText extends StatelessWidget {
     return Text(
       subtitle,
       style: theme.resolvedSubtitleStyle(textTheme),
-      maxLines: 3,
+      maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
     );
   }

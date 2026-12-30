@@ -39,6 +39,15 @@ class ToastCard extends StatelessWidget {
 
   final EdgeInsets margin;
 
+  Widget _announced(Widget content) => config.announcement == null
+      ? content
+      : Semantics(
+          container: true,
+          liveRegion: true,
+          label: config.announcement,
+          child: content,
+        );
+
   @override
   Widget build(BuildContext context) {
     final theme = ToastTheme.of(context);
@@ -63,7 +72,12 @@ class ToastCard extends StatelessWidget {
           Padding(
             // The right inset keeps the text clear of the close button, which
             // is laid out on top of the card rather than in this row.
-            padding: const EdgeInsets.fromLTRB(10, 10, 38, 10),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              10,
+              10,
+              config.showCloseButton ? 38 : 10,
+              10,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -71,7 +85,7 @@ class ToastCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: config.contentBuilder != null
-                      ? Builder(builder: config.contentBuilder!)
+                      ? _announced(Builder(builder: config.contentBuilder!))
                       : ToastContent(
                           config: config,
                           strings: strings,
@@ -82,15 +96,16 @@ class ToastCard extends StatelessWidget {
             ),
           ),
           // Overlaid, so its 48dp tap target costs the card no height.
-          Positioned(
-            top: 0,
-            right: 0,
-            child: ToastCloseButton(
-              timerAnimation: timerAnimation,
-              onDismiss: onDismiss,
-              semanticsLabel: strings.closeLabel,
+          if (config.showCloseButton)
+            PositionedDirectional(
+              top: 0,
+              end: 0,
+              child: ToastCloseButton(
+                timerAnimation: timerAnimation,
+                onDismiss: onDismiss,
+                semanticsLabel: strings.closeLabel,
+              ),
             ),
-          ),
           if (config.showTimeBar && timerAnimation != null)
             Positioned(
               left: 0,

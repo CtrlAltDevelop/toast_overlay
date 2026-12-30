@@ -8,6 +8,7 @@ import '../toast_enums.dart';
 import '../toast_strings.dart';
 import '../toast_theme.dart';
 import 'toast_card.dart';
+import 'toast_keyboard_inset.dart';
 
 /// Owns the show/dismiss animations, the auto-dismiss timer and the swipe
 /// gesture for one toast.
@@ -21,6 +22,8 @@ class ToastOverlayEntry extends StatefulWidget {
     this.dismissRequested = false,
     this.anchored = true,
     this.onDismissStarted,
+    this.paused = false,
+    this.countdownRestarts = 0,
   });
 
   /// A toast that is laid out by a [ToastStack] instead of anchoring itself to
@@ -33,6 +36,8 @@ class ToastOverlayEntry extends StatefulWidget {
     this.transitionDuration = const Duration(milliseconds: 300),
     this.dismissRequested = false,
     this.onDismissStarted,
+    this.paused = false,
+    this.countdownRestarts = 0,
   }) : anchored = false;
 
   final ToastConfig config;
@@ -53,6 +58,12 @@ class ToastOverlayEntry extends StatefulWidget {
   final ValueChanged<ToastDismissReason>? onDismissStarted;
 
   final Duration transitionDuration;
+
+  /// Holds the countdown while true.
+  final bool paused;
+
+  /// A change to this starts the countdown again from full.
+  final int countdownRestarts;
 
   @override
   State<ToastOverlayEntry> createState() => _ToastOverlayEntryState();
@@ -109,10 +120,15 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
   void didUpdateWidget(ToastOverlayEntry oldWidget) {
     super.didUpdateWidget(oldWidget);
     // An in-place update keeps the running countdown unless it changes it.
-    if (oldWidget.config.duration != widget.config.duration) {
+    if (oldWidget.config.duration != widget.config.duration ||
+        oldWidget.config.persistForScreenReaders !=
+            widget.config.persistForScreenReaders) {
       _disposeTimer();
       _createTimer();
     } else {
+      if (oldWidget.countdownRestarts != widget.countdownRestarts) {
+        _timer?.reset();
+      }
       _syncTimer();
     }
     if (widget.dismissRequested && !oldWidget.dismissRequested) {
@@ -127,8 +143,21 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
   void _createTimer() {
     final duration = widget.config.duration;
     if (duration == null) return;
-    _timer = AnimationController(vsync: this, duration: duration)
-      ..addStatusListener(_onTimerStatus);
+    if (widget.config.persistForScreenReaders &&
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
+            .accessibleNavigation) {
+      return;
+    }
+    // Preserved: by default "remove animations" runs a controller 20 times
+    // faster, which would close a 3s toast after 150ms.
+    _timer = AnimationController(
+      vsync: this,
+      duration: duration,
+      animationBehavior: AnimationBehavior.preserve,
+    )..addStatusListener(_onTimerStatus);
     _syncTimer();
   }
 
@@ -143,7 +172,8 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
     final title = config.title.isNotEmpty
         ? config.title
         : entry.strings.defaultTitle(config.status);
-    return config.hasSubtitle ? '$title. ${config.subtitle}' : title;
+    return config.announcement ??
+        (config.hasSubtitle ? '$title. ${config.subtitle}' : title);
   }
 
   void _announce() {
@@ -192,6 +222,7 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
   }
 
   bool get _paused =>
+      widget.paused ||
       _dragging ||
       (_hovering && widget.config.pauseOnHover) ||
       (_held && widget.config.pauseOnLongPress) ||
@@ -298,6 +329,7 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
       child: ToastCard(
         config: config,
         strings: widget.strings,
+        margin: EdgeInsets.symmetric(horizontal: config.horizontalMargin),
         animation: _show.view,
         timerAnimation: _timer?.view,
         onDismiss: () => _dismiss(ToastDismissReason.closeButton),
@@ -305,6 +337,24 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
         onTap: config.onTap == null ? null : _onTap,
       ),
     );
+
+    // One group for all toasts, so tapping a neighbour is not "outside".
+    card = TapRegion(
+      groupId: ToastOverlayEntry,
+      onTapOutside: config.dismissOnTapOutside
+          ? (_) => _dismiss(ToastDismissReason.programmatic)
+          : null,
+      child: card,
+    );
+
+    if (!config.showCloseButton && config.dismissible) {
+      card = Semantics(
+        container: true,
+        explicitChildNodes: true,
+        onDismiss: () => _dismiss(ToastDismissReason.closeButton),
+        child: card,
+      );
+    }
 
     // Tracked without a duration too: an update may start a countdown under a
     // pointer that is already resting on the card.
@@ -395,13 +445,20 @@ class _ToastOverlayEntryState extends State<ToastOverlayEntry>
       color: Colors.transparent,
       child: SafeArea(top: isTop, bottom: !isTop, child: card),
     );
-    if (isCenter) return Positioned.fill(child: Center(child: surface));
+    if (isCenter) {
+      return Positioned.fill(
+        child: ToastKeyboardInset(
+          position: config.position,
+          child: Center(child: surface),
+        ),
+      );
+    }
     return Positioned(
       top: isTop ? 0 : null,
       bottom: isTop ? null : 0,
       left: 0,
       right: 0,
-      child: surface,
+      child: ToastKeyboardInset(position: config.position, child: surface),
     );
   }
 }

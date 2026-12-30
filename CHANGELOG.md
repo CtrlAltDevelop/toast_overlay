@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.7.0 - 2026-12-30
+
+Everything new is opt-in.
+
+- **Queue.** `overflow: ToastOverflow.queue` makes new toasts wait instead of
+  pushing the oldest out, with `queuedCount` and `clearQueue`.
+- **De-duplication key.** `ToastConfig.dedupeKey` replaces the matching toast
+  in place and restarts its countdown.
+- **Await a dismissal** with `closed(id)`.
+- **Countdown control.** `pause`, `resume`, `pauseAll`, `resumeAll` and
+  `restartCountdown`.
+- **Selective dismissal.** `dismissWhere`.
+- **`toastCount`**, a listenable number of toasts on screen.
+- **`ToastNavigatorObserver`** dismisses toasts on a page change.
+- **Card options** on `ToastConfig` and `ToastDefaults`: `showCloseButton`,
+  `titleMaxLines`, `subtitleMaxLines`, `horizontalMargin`,
+  `dismissOnTapOutside` and `persistForScreenReaders`.
+- **Screen reader text.** `ToastConfig.announcement`.
+- **Fixed:** with the system's "remove animations" setting on, the countdown ran
+  20 times too fast.
+- **Fixed:** bottom and centre toasts were hidden behind the on-screen keyboard.
+- **Fixed:** in right-to-left layouts the close button covered the status icon.
+- **Fixed:** `updateToast` moving a toast to another position kept the old
+  content.
+- **Fixed:** `dismissAll` and `dismissGroup` left collapsed toasts to reappear.
+- **Fixed:** with `groupSimilar`, two `track` calls with the same loading text
+  shared one card.
+- **Fixed:** animating between themes threw when one had an uncapped
+  `maxWidth`.
+- **Fixed:** restoring history twice duplicated it.
+- **Fixed:** a refused clipboard write was an unhandled error.
+- **Fixed:** the overlay entry was removed but never disposed.
+- **Performance.** The fallback theme is derived once per `ThemeData` rather
+  than on every card build.
+
 ## 1.6.1
 
 No change to the package's API or behaviour.

@@ -35,7 +35,13 @@ class _ToastCopyButtonState extends State<ToastCopyButton> {
   Timer? _resetTimer;
 
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.referenceId));
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.referenceId));
+    } on PlatformException catch (e) {
+      // A browser may refuse clipboard access; no tick, so nothing is claimed.
+      debugPrint('[toast] could not copy: $e');
+      return;
+    }
     if (!mounted) return;
     setState(() => _copied = true);
     // A cancellable timer rather than Future.delayed: the toast is usually
