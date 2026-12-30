@@ -145,6 +145,71 @@ Toast.show(
 `title` is still announced and recorded in history when `contentBuilder` is
 used.
 
+## Controlling toasts
+
+`Toast.instance.show` takes a `ToastConfig`, which carries every option:
+
+```dart
+final id = Toast.instance.show(
+  const ToastConfig(
+    status: ToastStatus.info,
+    title: 'Syncing…',
+    offset: kToolbarHeight,
+    dedupeKey: 'sync',           // the next 'sync' toast replaces this one
+    showCloseButton: false,      // swipe still dismisses
+    dismissOnTapOutside: true,
+    titleMaxLines: 3,
+    subtitleMaxLines: 5,
+    horizontalMargin: 12,
+    announcement: 'Sync started', // what a screen reader says
+    persistForScreenReaders: true, // no timeout under assistive navigation
+  ),
+);
+```
+
+All of these except `dedupeKey` and `announcement` can also be set once in
+`ToastDefaults`.
+
+```dart
+Toast.pause(id);             // hold the countdown
+Toast.resume(id);
+Toast.restartCountdown(id);  // start it again from full
+Toast.pauseAll();
+Toast.resumeAll();
+Toast.dismissWhere((t) => t.status == ToastStatus.error);
+final reason = await Toast.closed(id); // null if already gone
+
+ValueListenableBuilder<int>(
+  valueListenable: Toast.toastCount,
+  builder: (context, count, _) => Text('$count on screen'),
+);
+```
+
+### Queueing
+
+With `overflow: ToastOverflow.queue`, a toast that finds `maxStack` toasts up
+waits its turn instead of pushing the oldest out. A toast that never
+auto-dismisses holds its place until it is closed.
+
+```dart
+Toast.init(navigatorKey: navigatorKey, overflow: ToastOverflow.queue);
+Toast.queuedCount;
+Toast.clearQueue();
+```
+
+### Leaving a page
+
+```dart
+MaterialApp(
+  navigatorObservers: [
+    ToastNavigatorObserver(where: (toast) => toast.group == 'page'),
+  ],
+);
+```
+
+Without `where`, every toast is dismissed. Only page routes count, so dialogs
+and bottom sheets leave toasts up.
+
 ## Actions and taps
 
 Give a toast a button, and the toast dismisses itself once it is pressed:
@@ -435,6 +500,8 @@ card, not the whole stack, and the per-toast notifiers are pooled and reused.
   it does not stretch across a desktop window. `double.infinity` restores the
   full-width card.
 - The countdown ring is only drawn while a toast is auto-dismissing.
+- Bottom and centre toasts move above the on-screen keyboard.
+- The system's "remove animations" setting does not shorten the countdown.
 - The card is wrapped in a `RepaintBoundary` and passed as the `child` of its
   `AnimatedBuilder`, so the animation does not rebuild the content.
 - The toast respects `SafeArea` on the edge it is anchored to.
