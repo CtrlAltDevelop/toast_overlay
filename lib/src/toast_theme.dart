@@ -295,8 +295,12 @@ class ToastTheme extends ThemeExtension<ToastTheme> {
   /// [ColorScheme] when the host has not registered an extension.
   static ToastTheme of(BuildContext context) {
     final theme = Theme.of(context);
-    return theme.extension<ToastTheme>() ?? _fromColorScheme(theme);
+    return theme.extension<ToastTheme>() ??
+        (_derived[theme] ??= _fromColorScheme(theme));
   }
+
+  /// The derived theme per [ThemeData], so each card does not rebuild it.
+  static final Expando<ToastTheme> _derived = Expando();
 
   static ToastTheme _fromColorScheme(ThemeData theme) {
     final scheme = theme.colorScheme;
